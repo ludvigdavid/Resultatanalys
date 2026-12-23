@@ -43,7 +43,9 @@ export function ruleEditor(r, where) {
   <label>${esc(t('kr.tol'))}<input ${d('tol')} type="number" step="any" min="0" inputmode="decimal" value="${r.tol}"></label></div><button data-act="delRule" data-id="${esc(r.id)}">${esc(t('kr.remove'))}</button></details>`;
 }
 export const rowClass = r => r.role === 'row' ? 'leaf' : r.role;
-export const rowHead = r => `<span class="code">${esc(r.code)} </span>${esc(r.label)}`;
+/** Kod i en ruta och namn bredvid. Rutan är lika bred överallt: den längsta koden i rapporten bestämmer (se codeWidth). */
+export const rowHead = r => `<span class="rh"><span class="code" title="${esc(r.code)}">${esc(r.code)}</span> <span>${esc(r.label)}</span></span>`;
+export const codeWidth = A => Math.min(7, Math.max(3, ...A.rows.map(r => r.code.length)));
 /** Stapel med kravstreck. */
 export function meter(x, lo, hi, color, mark) {
   const w = v => Math.min(100, Math.max(0, (v - lo) / ((hi - lo) || 1) * 100));

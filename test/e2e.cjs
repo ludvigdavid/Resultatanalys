@@ -69,6 +69,15 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
     await q.click('#rp [data-r=N3]'); for (let i = 0; i < 3; i++) await q.click('.side [data-act=step][data-by="-1"]'); const val = q.locator('.side [data-f=value]'); assert.equal(await val.inputValue(), '13.5');
     await q.click('[data-act=undo]'); assert.equal(await val.inputValue(), '15'); await q.keyboard.press('Escape'); assert.equal(await q.locator('.side').count(), 0);
   });
+  await step('lika stora kodrutor och lika höga rader, mobil och dator', async () => {
+    const q = await open();
+    for (const w of [360, 390, 1280]) {
+      await q.setViewportSize({ width: w, height: 900 });
+      const m = await q.evaluate(() => { const u = (s, f) => [...new Set([...document.querySelectorAll(s)].map(e => Math.round(f(e.getBoundingClientRect()))))]; return { code: u('#rp .code', r => r.width), left: u('#rp .rh>:last-child', r => r.left), row: u('#rp tbody tr', r => r.height), cut: [...document.querySelectorAll('#rp .code')].filter(e => e.scrollWidth > e.clientWidth).length }; });
+      assert.equal(m.code.length, 1, w + ' ' + m.code); assert.equal(m.left.length, 1); assert.ok(Math.max(...m.row) - Math.min(...m.row) <= 1, w + ' ' + m.row); assert.equal(m.cut, 0);
+    }
+    await q.context().close();
+  });
   await step('kontotyp går att ändra från raden', async () => {
     await q.click('#rp [data-r=G20]'); await q.selectOption('#rtype', 'cons'); await q.click('[data-act=undo]'); assert.equal(await q.inputValue('#rtype'), 'pers');
   });

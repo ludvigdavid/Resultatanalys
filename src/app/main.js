@@ -21,7 +21,7 @@ import krav, { newRuleForm } from '../views/krav.js';
 import settings from '../views/settings.js';
 import { ic } from './icons.js';
 import tabeller, { quick, tableForCopy } from '../views/tabeller.js';
-import { an } from '../views/rparts.js';
+import { an, codeWidth } from '../views/rparts.js';
 
 /** Två lägen: en färdig rapport med krav, eller transaktioner som går att borra i. */
 const MODES = { report: { rapport, dashboard, krav, tabeller, data, settings }, trans: { resultat, forandring, atgarder, fordelning, data, settings } };
@@ -58,6 +58,7 @@ function render(force = false) {
     console.error(e);
     html = `<h1>${esc(t('err.view'))}</h1><p>${esc(t('err.view2'))}</p>`;
   }
+  if (!trans) $('view').style.setProperty('--code', codeWidth(an()));
   paint($('view'), `<div data-key="${v}">${html}</div>`, force);
   paint($('foot'), esc((trans ? D.demo : store.R.demo) ? t('foot.demo', { f: D.demo ? D.firm : store.R.title }) : t('foot.own')));
 }
