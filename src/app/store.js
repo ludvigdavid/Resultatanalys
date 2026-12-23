@@ -31,7 +31,7 @@ const finite = (x, d, lo = -99, hi = 500) => Number.isFinite(x) ? Math.min(hi, M
 export function defaults(D) {
   const M = months(D.rows), to = M.at(-1), jan = to.slice(0, 4) + '-01';
   return {
-    from: jan < M[0] ? M[0] : jan, to, cmp: 'ar', f: {}, a: null, line: 'res', dim: 'k', sort: 'worst', eff: null, search: '', row: null, show: 'all', table: 0,
+    from: jan < M[0] ? M[0] : jan, to, cmp: 'ar', f: {}, a: null, line: 'res', dim: 'k', sort: 'worst', eff: null, search: '', row: null, show: null, table: 0,
     keys: D.demo ? { 5010: 'ton', 7832: 'ton', 5420: 'ord' } : {},
     acts: /** @type {import('../core/calc.js').Action[]} */ (D.demo ? [{ f: { k: 'Norrfors Stålverk' }, p: 4, v: -8, m: 0, t: 0 }] : []),
     dr: { p: 0, v: 0, m: 0, t: 0 }, g: 0, goal: 5,
@@ -74,7 +74,7 @@ export function cleanState(s, D) {
     ...d, from: one(s.from, M, d.from), to: one(s.to, M, d.to), cmp: one(s.cmp, ['ar', 'fore'], d.cmp),
     f: Object.fromEntries(DIMS.filter(k => isStr(obj(s.f)[k])).map(k => [k, s.f[k]])),
     a: isStr(s.a) ? s.a : null, line: one(s.line, LINES.map(l => l.id), d.line), dim: one(s.dim, [...DIMS, 'a', 'v'], d.dim),
-    sort: one(s.sort, ['worst', 'best', 'drop', 'pct'], d.sort), eff: isStr(s.eff) ? s.eff : null, row: isStr(s.row) ? s.row : null, show: one(s.show, ['all', 'sum', 'level'], 'all'), table: Number.isInteger(s.table) && s.table >= 0 ? s.table : 0,
+    sort: one(s.sort, ['worst', 'best', 'drop', 'pct'], d.sort), eff: isStr(s.eff) ? s.eff : null, row: isStr(s.row) ? s.row : null, show: one(s.show, ['all', 'sum', 'level'], null), table: Number.isInteger(s.table) && s.table >= 0 ? s.table : 0,
     keys: s.keys ? only(s.keys, v => KEYS.includes(v)) : d.keys,
     acts: Array.isArray(s.acts) ? s.acts.filter(a => a && typeof a === 'object').slice(0, 50).map(cleanAct) : d.acts,
     dr: s.dr ? (({ p, v, m, t }) => ({ p, v, m, t }))(cleanAct(s.dr)) : d.dr, g: finite(s.g, 0), goal: finite(s.goal, 5, -99, 90),
@@ -93,10 +93,10 @@ export function cleanData(x) {
 }
 
 export function createStore(storage) {
-  let P = { v: VERSION, lang: 'sv', theme: 'auto', map: {}, keys: {}, setup: null };
+  let P = { v: VERSION, lang: 'sv', theme: 'auto', accent: 'blue', map: {}, keys: {}, setup: null };
   try {
     const o = migrate(JSON.parse(storage.getItem(STORE)));
-    if (o) P = { v: VERSION, lang: o.lang === 'en' ? 'en' : 'sv', theme: ['light', 'dark'].includes(o.theme) ? o.theme : 'auto', map: only(o.map, v => CATS.includes(v)), keys: only(o.keys, v => KEYS.includes(v)), setup: o.setup && typeof o.setup === 'object' ? o.setup : null };
+    if (o) P = { v: VERSION, lang: o.lang === 'en' ? 'en' : 'sv', theme: ['light', 'dark'].includes(o.theme) ? o.theme : 'auto', accent: o.accent === 'stone' ? 'stone' : 'blue', map: only(o.map, v => CATS.includes(v)), keys: only(o.keys, v => KEYS.includes(v)), setup: o.setup && typeof o.setup === 'object' ? o.setup : null };
   } catch { /* lagringen är blockerad eller skadad: börja om med standardval */ }
   let D = sample(), S = defaults(D), R = sampleReport(), Q = setupFor(R), mode = 'report', past = [], future = [], lastTag = null;
   const snap = () => ({ D, S: structuredClone(S), R, Q, mode });

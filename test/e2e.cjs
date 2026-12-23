@@ -35,14 +35,16 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
     await p.goto(URL); return p;
   };
   const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { console.log('FEL ', name, '\n', e.message); process.exitCode = 1; } };
-  const nav = async (p, v) => { await p.click(`nav a[href="#${v}"]`); await p.waitForSelector(`#view > [data-key="${v}"]`); }, txt = (p, s) => p.locator(s).first().innerText();
-  const views = ['resultat', 'forandring', 'atgarder', 'fordelning', 'data'], reports = ['rapport', 'dashboard', 'krav', 'tabeller', 'data'];
-  const toTrans = async p => { await nav(p, 'data'); await p.click('[data-act=toTrans]'); await p.waitForSelector('#pl'); };
+  const nav = async (p, v) => { if (v === 'tabeller') { await nav(p, 'rapport'); await p.click('[data-act=toTables]'); } else await p.click(v === 'settings' ? '[data-act=settings]' : `nav a[href="#${v}"]`); await p.waitForSelector(`#view > [data-key="${v}"]`); }, txt = (p, s) => p.locator(s).first().innerText();
+  const views = ['resultat', 'forandring', 'atgarder', 'fordelning', 'data'], reports = ['rapport', 'dashboard', 'krav', 'tabeller', 'settings', 'data'];
+  const toTrans = async p => { await nav(p, 'data'); await p.click('summary'); await p.click('[data-act=toTrans]'); await p.waitForSelector('#pl'); };
+  const setting = async (p, fn) => { await p.click('[data-act=settings]'); await p.waitForSelector('#view > [data-key=settings]'); await fn(); await p.click('[data-act=back]'); await p.waitForSelector('#view > :not([data-key=settings])'); };
+  const newRule = async (p, v) => { await p.click('[data-act=newRule]'); await p.selectOption('#newrule', v); await p.click('#dialog [data-act=addRule]'); await p.waitForSelector('.card[open]'); };
 
   /* Fyra oberoende spår i var sin flik, så att testet går snabbt. */
   const layout = async sizes => { for (const [w, scheme] of sizes) for (const lang of ['sv', 'en']) await step(`inget sticker ut: ${w}px ${scheme} ${lang}`, async () => {
     const p = await open({ viewport: { width: w, height: 900 }, colorScheme: scheme, isMobile: w < 600, hasTouch: w < 600 });
-    if (lang === 'en') { await p.click('[data-act=settings]'); await p.selectOption('#lang', 'en'); await p.keyboard.press('Escape'); }
+    if (lang === 'en') { await setting(p, () => p.click('#pref-lang-en')); }
     for (const v of [...reports, ...views]) {
       if (v === 'resultat') await toTrans(p); else await nav(p, v);
       const over = await p.evaluate(() => { const W = document.documentElement.clientWidth; return [document.documentElement.scrollWidth > W, ...[...document.querySelectorAll('main *')].filter(e => !e.closest('.scroll') && e.getBoundingClientRect().right > Math.min(W, e.closest('.pan')?.getBoundingClientRect().right ?? W) + 1).map(e => e.outerHTML.slice(0, 80))].filter(Boolean); });
@@ -55,14 +57,17 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
   const reportFlow = async () => {
   const q = await open();
   await step('rapport: rad, marginal, krav och status hänger ihop', async () => {
-    assert.match(await txt(q, 'h1'), /Internt resultat: 1.740 tkr, 0,4.% av omsättning/);
+    assert.equal(await txt(q, 'h1'), 'Resultaträkning'); assert.equal(await q.locator('#view .pan').count(), 1, 'bara tabellen');
+    assert.match(await txt(q, '#rp tr[data-r=N5]'), /1.740\s+0,4.%/);
     assert.deepEqual(await q.evaluate(() => [...new Set([...document.querySelectorAll('#rp tr')].map(r => getComputedStyle(r).display))]), ['table-row']);
-    await q.click('[data-r=N1]'); assert.match(await txt(q, '.side'), /22,7/); assert.match(await txt(q, '.side'), /5.302 tkr saknas/);
+    await q.click('#rp [data-r=N1]'); assert.match(await txt(q, '.side'), /22,7/); assert.match(await txt(q, '.side'), /5.302 tkr saknas/);
     await q.fill('#side-a-value', '22'); await q.keyboard.press('Tab'); await q.waitForSelector('.side .badge.ok'); assert.ok(await q.isVisible('#rp tr[data-r=N1] .badge.ok'));
     await q.click('[data-act=undo]'); await q.waitForSelector('.side .badge.bad'); assert.equal(await q.inputValue('#side-a-value'), '24');
     await q.click('.side .wf[data-r=B]'); assert.match(await txt(q, '.side h2'), /Kostnad sålt material/);
     await q.click('.side [data-act=addRule]'); assert.ok(await q.isVisible('.side .badge.ok'));
-    await q.click('#show-level'); assert.equal(await q.locator('#rp tbody tr').count(), 6); await q.click('#show-all');
+    await setting(q, () => q.click('#show-level')); assert.equal(await q.locator('#rp tbody tr').count(), 6); await setting(q, () => q.click('#show-all'));
+    await q.click('#rp [data-r=N3]'); for (let i = 0; i < 3; i++) await q.click('.side [data-act=step][data-by="-1"]'); const val = q.locator('.side [data-f=value]'); assert.equal(await val.inputValue(), '13.5');
+    await q.click('[data-act=undo]'); assert.equal(await val.inputValue(), '15'); await q.keyboard.press('Escape'); assert.equal(await q.locator('.side').count(), 0);
   });
   await step('kontotyp går att ändra från raden', async () => {
     await q.click('#rp [data-r=G20]'); await q.selectOption('#rtype', 'cons'); await q.click('[data-act=undo]'); assert.equal(await q.inputValue('#rtype'), 'pers');
@@ -73,14 +78,14 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
     await q.click('.tiles [data-r=G40]'); assert.match(await txt(q, '.side h2'), /Energi/); assert.equal(await q.evaluate(() => location.hash), '#rapport');
   });
   await step('kravsidan: lägg till på kontotyp, byt enhet, byt bas', async () => {
-    await nav(q, 'krav'); const n = await q.locator('.rule').count(); await q.selectOption('#newrule', 'type:it'); await q.click('.pan > .chips [data-act=addRule]'); assert.equal(await q.locator('.rule').count(), n + 1);
-    const id = (await q.locator('.rule').last().locator('[data-f=unit]').getAttribute('id')).replace('-unit', '');
+    await nav(q, 'krav'); const n = await q.locator('.card').count(); await newRule(q, 'type:it'); assert.equal(await q.locator('.card').count(), n + 1); await q.locator('.card').last().locator('.more summary').click();
+    const id = (await q.locator('.card').last().locator('[data-f=unit]').getAttribute('id')).replace('-unit', '');
     assert.equal(await q.inputValue(`#${id}-value`), '1.7'); await q.selectOption(`#${id}-unit`, 'amt'); assert.equal(await q.inputValue(`#${id}-value`), '7009');
-    await q.selectOption('#q-base', 'A'); await nav(q, 'rapport'); assert.match(await txt(q, 'h1'), /av försäljning/); await q.click('[data-act=undo]');
+    await setting(q, () => q.selectOption('#q-base', 'A')); await nav(q, 'rapport'); assert.match(await txt(q, '#rp tr[data-r=N1]'), /24,5/); await q.click('[data-act=undo]');
   });
   await step('egen tabell kopieras med formatering', async () => {
     await q.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await nav(q, 'tabeller'); await q.click('[data-act=newTable]'); await q.fill('#tname', 'Till <ledningen>'); await q.keyboard.press('Tab'); await q.click('[data-act=quick][data-k=level]'); await q.check('#tcol-rule'); await q.uncheck('#trow-N2');
+    await nav(q, 'tabeller'); await q.click('.more summary'); await q.click('[data-act=newTable]'); await q.fill('#tname', 'Till <ledningen>'); await q.keyboard.press('Tab'); await q.click('[data-act=quick][data-k=level]'); await q.check('#tcol-rule'); await q.uncheck('#trow-N2');
     assert.equal(await q.locator('#tb tbody tr').count(), 4); await q.click('[data-act=copyTable]'); await q.waitForSelector('#toast:not([hidden])');
     const c = await q.evaluate(async () => { const [i] = await navigator.clipboard.read(); return Promise.all(['text/html', 'text/plain'].map(async x => (await i.getType(x)).text())); });
     assert.match(c[0], /Bruttoresultat 1/); assert.match(c[0], /Till &(lt|#60);ledningen/); assert.match(c[1], /N1 Bruttoresultat 1\t93650\t22,7/);
@@ -89,16 +94,18 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
     await nav(q, 'data'); await q.screenshot({ path: 'shots/inlasning.png', fullPage: true });
     await q.fill('#paste', 'Rad\tUtfall 2509 - 2608\tBudget 2509 - 2608\nT Omsättning\t1 000\t1 100\nR1 Intäkter\t900\t1 000\nR2 Material\t-500\t-510\nB1 Bruttoresultat\t400\t490\nR3 Löner\t-300\t-200\nR4 Hyra\t-50\t-50\nR5 Kostnader\t-350\t-250\nB2 Resultat\t50\t240\n');
     await q.click('[data-act=paste]'); assert.match(await txt(q, '.msg'), /8 rader inlästa, 3 summor går ihop. Kolumn: Utfall 2509 - 2608/);
-    await q.click('.msg a'); assert.equal(await q.locator('.badge').count(), 0); assert.match(await txt(q, '#rp tr[data-r=R3]'), /▼/); assert.doesNotMatch(await txt(q, '#rp tr[data-r=R2]'), /[▲▼]/);
-    await nav(q, 'dashboard'); assert.match(await txt(q, 'main'), /Största avvikelserna/); assert.match(await txt(q, 'h1'), /Inga krav/); await q.screenshot({ path: 'shots/budget.png', fullPage: true });
-    await nav(q, 'krav'); await q.fill('#q-pct', '60'); await q.keyboard.press('Tab'); await nav(q, 'dashboard'); assert.match(await txt(q, 'main'), /Ingen rad passerar/);
+    await q.click('.msg a'); assert.equal(await q.locator('main .badge').count(), 0); assert.match(await txt(q, '#rp tr[data-r=R3]'), /▼/); assert.doesNotMatch(await txt(q, '#rp tr[data-r=R2]'), /[▲▼]/);
+    await nav(q, 'dashboard'); assert.match(await txt(q, 'main'), /Största avvikelserna/); assert.match(await txt(q, 'main'), /Inga krav/); await q.screenshot({ path: 'shots/budget.png', fullPage: true });
+    await setting(q, async () => { await q.fill('#q-pct', '60'); await q.keyboard.press('Tab'); }); await nav(q, 'dashboard'); assert.match(await txt(q, 'main'), /Ingen rad passerar/);
     assert.doesNotMatch(await q.evaluate(() => JSON.stringify(localStorage)), /1100|"v":\[|Bruttoresultat/);
     for (const v of reports) { await nav(q, v); assert.doesNotMatch(await txt(q, 'main'), /NaN|undefined|Infinity|gick inte att visa/); }
   });
   await step('mobil: raden öppnar en panel som går att stänga', async () => {
     const m = await open({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
+    const bar = await m.evaluate(() => ({ bottom: document.querySelector('nav').getBoundingClientRect().bottom, H: innerHeight, low: [...document.querySelectorAll('nav a,header button')].filter(a => a.getBoundingClientRect().height < 44).length }));
+    assert.equal(bar.bottom, bar.H); assert.equal(bar.low, 0);
     assert.equal(await m.isVisible('.side'), false); await m.tap('#rp [data-r=N3]'); assert.ok(await m.isVisible('.side')); await m.screenshot({ path: 'shots/mobil-panel.png' });
-    await m.tap('.closer'); assert.equal(await m.isVisible('.side'), false); await m.context().close();
+    await m.tap('.closer'); assert.equal(await m.isVisible('.side'), false); await m.tap('#rp [data-r=N1]'); await m.waitForSelector('.side'); await m.touchscreen.tap(180, 90); assert.equal(await m.isVisible('.side'), false); await m.context().close();
   });
   await q.context().close();
   };
@@ -187,9 +194,9 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
     console.log(`     fil ${t1 - t0} ms, inläsning ${t2 - t1} ms, vy ${t3 - t2} ms, reglage ${drag.toFixed(0)} ms per steg`); assert.ok(t2 - t0 < 15000 && drag < 250);
   });
   await step('inställningar minns språk och tema, siffror sparas inte', async () => {
-    await p.click('[data-act=settings]'); await p.selectOption('#theme', 'dark'); await p.selectOption('#lang', 'en'); await p.keyboard.press('Escape');
+    await setting(p, async () => { assert.equal(await p.evaluate(() => document.documentElement.dataset.accent), 'blue'); await p.click('#pref-theme-dark'); await p.click('#pref-accent-stone'); await p.click('#pref-lang-en'); });
     assert.doesNotMatch(await p.evaluate(() => JSON.stringify(localStorage)), /Kund|1000/);
-    await p.waitForTimeout(400); /* webbläsaren skriver lagringen med liten fördröjning */ await p.reload(); await p.waitForSelector('#rp, #paste'); assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), 'dark'); assert.match(await txt(p, 'nav'), /Income statement/); assert.match(await txt(p, '#foot'), /invented/);
+    await p.waitForTimeout(400); /* webbläsaren skriver lagringen med liten fördröjning */ await p.reload(); await p.waitForSelector('#rp, #paste'); assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), 'dark'); assert.equal(await p.evaluate(() => document.documentElement.dataset.accent), 'stone'); assert.match(await txt(p, 'nav'), /Results/); assert.match(await txt(p, '#foot'), /invented/);
   });
   };
   await Promise.all([layout([[1280, 'light'], [360, 'light']]), layout([[720, 'dark'], [360, 'dark']]), reportFlow(), transFlow()]);

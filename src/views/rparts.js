@@ -5,6 +5,7 @@ import { t } from '../app/i18n.js';
 import * as F from '../app/format.js';
 import { store } from '../app/model.js';
 import { opt } from './parts.js';
+import { ic } from '../app/icons.js';
 
 let forR = null, forQ = null, res = null;
 /** @returns {ReturnType<typeof analyse>} */
@@ -32,16 +33,17 @@ export function targets(sel) {
     + g('type', Object.keys(A.types).map(k => opt('type:' + k, t('type.' + k), sel === 'type:' + k)))
     + g('row', A.rows.filter(r => r.role === 'row').map(r => opt('row:' + r.code, `${r.code} ${r.label}`, sel === 'row:' + r.code)));
 }
-/** Fält för ett krav. Används både i radens panel och på kravsidan. */
-export function ruleFields(r, where) {
-  const id = `${where}-${r.id}`, f = (k, label, html) => `<label>${esc(label)}${html.replace('<select', `<select id="${id}-${k}" data-rule="${esc(r.id)}" data-f="${k}"`).replace('<input', `<input id="${id}-${k}" data-rule="${esc(r.id)}" data-f="${k}"`)}</label>`;
-  return `${f('op', t('kr.op'), `<select>${['min', 'max'].map(o => opt(o, t('op.' + o), r.op === o)).join('')}</select>`)}
-  ${f('value', t('kr.value'), `<input type="number" step="any" value="${r.value}">`)}
-  ${f('unit', t('kr.unit'), `<select>${opt('pct', t('kr.pct', { b: baseName(r) }), r.unit === 'pct')}${opt('amt', store.Q.unit, r.unit === 'amt')}</select>`)}
-  ${f('tol', t('kr.tol'), `<input type="number" step="any" min="0" value="${r.tol}">`)}`;
+/** Redigera ett krav: värdet framme, resten bakom "Fler val". Samma i radens panel och på kravsidan. */
+export function ruleEditor(r, where) {
+  const id = `${where}-${esc(r.id)}`, d = k => `id="${id}-${k}" data-rule="${esc(r.id)}" data-f="${k}"`;
+  const step = (by, label, icon) => `<button data-act="step" data-id="${esc(r.id)}" data-by="${by}" aria-label="${esc(t(label))}">${ic(icon)}</button>`;
+  return `<div class="stepper">${step(-1, 'rp.less', 'minus')}<label><span>${esc(t('op.' + r.op))}</span><input ${d('value')} type="number" step="any" inputmode="decimal" value="${r.value}" aria-label="${esc(t('kr.value'))}"><span>${esc(unitOf(r))}</span></label>${step(1, 'rp.plus', 'plus')}</div>
+  <details class="more" data-key="more-${esc(r.id)}"><summary>${esc(t('rp.more'))}</summary><div class="map"><label>${esc(t('kr.op'))}<select ${d('op')}>${['min', 'max'].map(o => opt(o, t('op.' + o), r.op === o)).join('')}</select></label>
+  <label>${esc(t('kr.unit'))}<select ${d('unit')}>${opt('pct', t('kr.pct', { b: baseName(r) }), r.unit === 'pct')}${opt('amt', store.Q.unit, r.unit === 'amt')}</select></label>
+  <label>${esc(t('kr.tol'))}<input ${d('tol')} type="number" step="any" min="0" inputmode="decimal" value="${r.tol}"></label></div><button data-act="delRule" data-id="${esc(r.id)}">${esc(t('kr.remove'))}</button></details>`;
 }
 export const rowClass = r => r.role === 'row' ? 'leaf' : r.role;
-export const rowHead = r => `<span class="code">${esc(r.code)}</span> ${esc(r.label)}`;
+export const rowHead = r => `<span class="code">${esc(r.code)} </span>${esc(r.label)}`;
 /** Stapel med kravstreck. */
 export function meter(x, lo, hi, color, mark) {
   const w = v => Math.min(100, Math.max(0, (v - lo) / ((hi - lo) || 1) * 100));

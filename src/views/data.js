@@ -5,7 +5,6 @@ import { esc } from '../app/dom.js';
 import { t } from '../app/i18n.js';
 import * as F from '../app/format.js';
 import { store, accName, cat } from '../app/model.js';
-import { an } from './rparts.js';
 import { opt } from './parts.js';
 
 /** Läget för pågående inläsning. Hör till den här vyn och nollställs när man lämnar den. */
@@ -23,15 +22,15 @@ function pending() {
   <div class="map">${FIELDS.map(([f]) => `<label>${esc(t('f.' + f))}<select id="map-${f}" data-map="${f}">${opt(-1, t('da.nocol'), !(map[f] >= 0))}${head.map((c, i) => opt(i, String(c).trim() || t('da.col', { n: i + 1 }), map[f] === i)).join('')}</select></label>`).join('')}</div>${mode()}`;
 }
 const status = () => `<div class="msg" role="status"${job.msg ? '' : ' hidden'}>${esc(job.msg)}${job.link ? ` <a href="#${store.mode === 'trans' ? 'resultat' : 'rapport'}">${esc(t('ok.show'))}</a>` : ''}</div>`;
-const drop = () => `<div class="drop" id="drop"><label>${esc(t('da.pick'))}<input type="file" id="file" accept=".xlsx,.xls,.csv,.txt,.tsv,.se,.si,.sie,.json"></label></div>`;
+const drop = (label = t('da.pick')) => `<div class="drop" id="drop"><label class="file"><span class="btn">${esc(t('rd.choose'))}</span><span>${esc(label)}</span><input type="file" id="file" accept=".xlsx,.xls,.csv,.txt,.tsv,.se,.si,.sie,.json"></label></div>`;
 function report() {
   const { R, Q } = store;
-  return `<h1>${esc(t('rd.title'))}</h1><p>${esc(t('rd.sub'))}</p>${status()}
-  <div class="two"><section class="pan"><h2>${esc(t('rd.paste'))}</h2><p>${esc(t('rd.paste2'))}</p><textarea id="paste" rows="7" aria-label="${esc(t('da.paste1'))}"></textarea><button class="pri" data-act="paste">${esc(t('da.paste2'))}</button>
-  <h3>${esc(t('da.file'))}</h3>${drop()}${job.imp ? `<div data-key="pending">${pending()}</div>` : ''}</section>
-  <section class="pan"><h2>${esc(R.title || t('nav.rapport'))}</h2><p>${esc(t('rd.info', { n: R.rows.length, c: R.cols[Q.col] }))} ${R.demo ? esc(t('da.demo')) : ''}</p><p class="sm">${esc(an().levels.map(r => r.label).join(', '))}</p>
-  <div class="chips"><button data-act="save">${esc(t('da.save'))}</button>${R.demo ? '' : `<button data-act="demoReport">${esc(t('da.back'))}</button>`}</div><p class="mut sm gap">${esc(t('da.save2'))}</p>
-  <h3>${esc(t('rd.what'))}</h3><p>${esc(t('rd.what2'))}</p><button data-act="toTrans">${esc(t('rd.trans'))}</button></section></div>`;
+  return `<h1>${esc(t('nav.data'))}</h1>${status()}
+  <div class="two"><section class="pan"><h2>${esc(t('rd.load'))}</h2><p>${esc(t('rd.paste2'))}</p><textarea id="paste" rows="3" placeholder="${esc(t('rd.ph'))}" aria-label="${esc(t('da.paste1'))}"></textarea><button class="pri full" data-act="paste">${esc(t('da.load'))}</button>
+  ${drop(t('rd.drop'))}${job.imp ? `<div data-key="pending">${pending()}</div>` : ''}<p class="mut sm">${esc(t('rd.sub'))}</p></section>
+  <section class="pan"><h2>${esc(t('rd.title'))}</h2><p><b>${esc(R.title || t('nav.rapport'))}</b><br><span class="mut sm">${esc(t('rd.info', { n: R.rows.length, c: R.cols[Q.col] }))} ${R.demo ? esc(t('da.demo')) : ''}</span></p>
+  <div class="chips"><button data-act="save">${esc(t('da.save'))}</button>${R.demo ? '' : `<button data-act="demoReport">${esc(t('da.back'))}</button>`}</div>
+  <details class="more" data-key="fmt"><summary>${esc(t('rd.what'))}</summary><p>${esc(t('rd.what2'))}</p><button data-act="toTrans">${esc(t('rd.trans'))}</button></details></section></div>`;
 }
 export default function data() {
   if (store.mode === 'report') return report();

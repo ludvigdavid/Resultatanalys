@@ -17,25 +17,28 @@ import fordelning from '../views/fordelning.js';
 import data, { job } from '../views/data.js';
 import rapport from '../views/rapport.js';
 import dashboard from '../views/dashboard.js';
-import krav from '../views/krav.js';
+import krav, { newRuleForm } from '../views/krav.js';
+import settings from '../views/settings.js';
+import { ic } from './icons.js';
 import tabeller, { quick, tableForCopy } from '../views/tabeller.js';
 import { an } from '../views/rparts.js';
 
 /** Två lägen: en färdig rapport med krav, eller transaktioner som går att borra i. */
-const MODES = { report: { rapport, dashboard, krav, tabeller, data }, trans: { resultat, forandring, atgarder, fordelning, data } };
+const MODES = { report: { rapport, dashboard, krav, tabeller, data, settings }, trans: { resultat, forandring, atgarder, fordelning, data, settings } };
 const $ = i => /** @type {any} */ (document.getElementById(i));
 const S = () => store.S;
+const TABS = { report: ['rapport', 'dashboard', 'krav', 'data'], trans: ['resultat', 'forandring', 'atgarder', 'fordelning', 'data'] };
 const views = () => MODES[store.mode];
 const view = () => { const h = location.hash.slice(1); return Object.hasOwn(views(), h) ? h : Object.keys(views())[0]; };
-let downloads = null;
+let downloads = null, before = '';
 
 /* ---------- Rita ---------- */
 function bar() {
   const s = S(), M = months(store.D.rows), sel = v => M.map(m => opt(m, F.month(m), m === v)).join('');
   const chips = DIMS.filter(d => s.f[d] != null).map(d => ({ act: 'unfilter', d, x: val(s.f[d]) }));
   if (s.a) chips.push({ act: 'unaccount', d: 'a', x: accName(s.a) });
-  return `<label>${esc(t('bar.from'))}<select id="from">${sel(s.from)}</select></label><label>${esc(t('bar.to'))}<select id="to">${sel(s.to)}</select></label>
-  <label>${esc(t('bar.cmp'))}<select id="cmp">${opt('ar', t('bar.year'), s.cmp === 'ar')}${opt('fore', t('bar.prev'), s.cmp === 'fore')}</select></label>
+  return `<details class="pan period"><summary>${esc(t('bar.period', { a: F.month(s.from), b: F.month(s.to), c: t(s.cmp === 'ar' ? 'bar.vyear' : 'bar.vprev') }))}</summary><div class="map"><label>${esc(t('bar.from'))}<select id="from">${sel(s.from)}</select></label><label>${esc(t('bar.to'))}<select id="to">${sel(s.to)}</select></label>
+  <label>${esc(t('bar.cmp'))}<select id="cmp">${opt('ar', t('bar.year'), s.cmp === 'ar')}${opt('fore', t('bar.prev'), s.cmp === 'fore')}</select></label></div></details>
   <div class="chips">${chips.map(c => `<button data-act="${c.act}" data-d="${c.d}" aria-label="${esc(t('bar.remove', c))}">${esc(c.x)} ×</button>`).join('')}${chips.length > 1 ? `<button data-act="clear">${esc(t('bar.clear'))}</button>` : ''}</div>`;
 }
 function render(force = false) {
@@ -43,10 +46,12 @@ function render(force = false) {
   document.documentElement.lang = lang();
   const trans = store.mode === 'trans';
   if (trans) F.setScale(total(now().cells).int);
-  paint($('head'), `<b>${esc(t('title'))}</b><span class="chips"><button data-act="undo"${store.canUndo ? '' : ' disabled'}>${esc(t('undo'))}</button><button data-act="redo"${store.canRedo ? '' : ' disabled'}>${esc(t('redo'))}</button><button data-act="settings">${esc(t('settings'))}</button></span>`);
+  const btn = (act, label, off) => `<button class="icon" data-act="${act}" aria-label="${esc(label)}" title="${esc(label)}"${off ? ' disabled' : ''}>${ic(act)}</button>`;
+  paint($('head'), `<b>${esc(t('title'))}</b><span class="chips">${btn('undo', t('undo'), !store.canUndo)}${store.canRedo ? btn('redo', t('redo')) : ''}${btn('settings', t('settings'))}</span>`);
   $('nav').setAttribute('aria-label', t('nav.label'));
-  paint($('nav'), Object.keys(views()).map(k => `<a href="#${k}" data-key="${k}"${k === v ? ' aria-current="page"' : ''}>${esc(t('nav.' + k))}</a>`).join(''));
-  $('bar').hidden = v === 'data' || !trans;
+  const tab = v === 'tabeller' ? 'rapport' : v, missed = trans ? 0 : an().rules.filter(r => r.status === 'bad').length;
+  paint($('nav'), TABS[store.mode].map(k => `<a href="#${k}" data-key="${k}"${k === tab ? ' aria-current="page"' : ''}><span>${ic(k)}${k === 'krav' && missed ? `<i>${missed}</i>` : ''}</span>${esc(t('nav.' + k))}</a>`).join(''));
+  $('bar').hidden = v === 'data' || v === 'settings' || !trans;
   if (trans) paint($('bar'), bar());
   let html;
   try { html = views()[v](); } catch (e) {
@@ -62,14 +67,9 @@ function go(v) { if (view() === v) render(); else location.hash = v; scrollTo(0,
 function theme() {
   const p = store.P.theme, r = document.documentElement;
   if (p !== 'auto') r.dataset.theme = p; else if (r.dataset.theme === r.dataset.own) delete r.dataset.theme;
+  r.dataset.accent = store.P.accent;
   if (p === 'auto') delete r.dataset.own; else r.dataset.own = p;
 }
-function settings() {
-  dialog.open(`<form method="dialog"><h2>${esc(t('settings'))}</h2><label class="gap">${esc(t('settings.lang'))}<select id="lang">${opt('sv', 'Svenska', lang() === 'sv')}${opt('en', 'English', lang() === 'en')}</select></label>
-  <label class="gap">${esc(t('settings.theme'))}<select id="theme">${['auto', 'light', 'dark'].map(x => opt(x, t('theme.' + x), store.P.theme === x)).join('')}</select></label>
-  <p class="mut sm">${esc(t('settings.about', { v: APP_VERSION }))}</p><button class="pri">${esc(t('close'))}</button></form>`);
-}
-
 /* ---------- Läs in ---------- */
 const say = (msg, link = false) => { job.msg = msg; job.link = link; render(); $('view').querySelector('.msg')?.scrollIntoView({ block: 'nearest' }); };
 function openReport(raw, name) {
@@ -173,7 +173,9 @@ const remember = p => { if (!store.D.demo) store.setPrefs(p); };
 const ACT = {
   undo() { if (store.undo()) render(true); },
   redo() { if (store.redo()) render(true); },
-  settings,
+  settings() { if (view() !== 'settings') { before = view(); go('settings'); } },
+  back() { go(Object.hasOwn(views(), before) ? before : TABS[store.mode][0]); },
+  pref(e) { store.setPrefs({ [e.k]: e.v }); if (e.k === 'lang') setLang(e.v); theme(); render(); },
   line(e) { Object.assign(S(), { line: e.l, a: null }); render(); },
   dim(e) { Object.assign(S(), { dim: e.d, search: '' }); render(); },
   unfilter(e) { store.mark(); delete S().f[e.d]; S().dim = e.d; render(); },
@@ -197,10 +199,25 @@ const ACT = {
   show(e) { S().show = e.s; render(); },
   row(e) { S().row = e.r; render(); },
   unrow() { S().row = null; render(); },
-  open(e) { S().row = e.r; S().show = 'all'; go('rapport'); document.querySelector('#rp tr.on')?.scrollIntoView({ block: 'center' }); },
+  open(e) { S().row = e.r; go('rapport'); document.querySelector('#rp tr.on')?.scrollIntoView({ block: 'center' }); },
   toRules() { go('krav'); },
   pin(e) { const p = store.Q.pins; setup({ pins: p.includes(e.r) ? p.filter(x => x !== e.r) : [...p, e.r] }); },
-  addRule(e) { addRule(e.t || $('newrule').value); },
+  newRule() { dialog.open(newRuleForm()); },
+  addRule(e) {
+    const v = e.t || $('newrule').value;
+    addRule(v);
+    if (!e.t) { dialog.close(); if (view() !== 'krav') go('krav'); setTimeout(() => { const c = [...document.querySelectorAll('.card')].at(-1); if (c instanceof HTMLDetailsElement) { c.open = true; c.scrollIntoView({ block: 'center' }); } }, 50); }
+  },
+  /** Ett tryck flyttar kravet ett lagom steg: en halv procentenhet, eller ungefär en tiondel av beloppets storlek. */
+  step(e) {
+    const r = store.Q.rules.find(x => x.id === e.id); if (!r) return;
+    const size = Math.max(Math.abs(r.value), Math.abs(an().rules.find(x => x.id === e.id).actual || 0), 10), by = r.unit === 'pct' ? .5 : 10 ** Math.floor(Math.log10(size) - 1 + 1e-9);
+    store.mark('step-' + e.id);
+    store.patchSetup({ rules: store.Q.rules.map(x => x === r ? { ...r, value: Math.round((r.value + by * +e.by) * 100) / 100 } : x) });
+    render(true);
+  },
+  toTables() { go('tabeller'); },
+  toReport2() { go('rapport'); },
   delRule(e) { setup({ rules: store.Q.rules.filter(r => r.id !== e.id) }); },
   quick(e) { editTable({ rows: quick(e.k) }); },
   newTable() { const L = store.Q.tables; store.mark(); store.patchSetup({ tables: [...L, { name: `${t('tb.pick')} ${L.length + 1}`, rows: quick('level'), cols: ['amt', 'pct'] }] }); S().table = L.length; render(true); },
@@ -230,8 +247,6 @@ document.addEventListener('change', e => {
   else if (i === 'sheet') return openTable(job.imp.sheets[+x.value].rows, job.imp.name, job.imp.sheets, +x.value);
   else if (i === 'mode') job.imp.mode = x.value;
   else if (i === 'unit') { store.mark(); store.patchData({ unit: x.value.trim() || 'enhet' }); }
-  else if (i === 'lang') { store.setPrefs({ lang: x.value }); setLang(x.value); settings(); }
-  else if (i === 'theme') { store.setPrefs({ theme: x.value }); theme(); }
   else if (d.scope) { store.mark(); if (x.value) s.f = { ...s.f, [d.scope]: x.value }; else delete s.f[d.scope]; }
   else if (d.keyFor) { store.mark(); s.keys = { ...s.keys, [d.keyFor]: x.value }; remember({ keys: { ...store.P.keys, [d.keyFor]: x.value } }); }
   else if (d.cat) { store.mark(); store.patchData({ map: { ...store.D.map, [d.cat]: x.value } }); if (d.cat[0] !== '@') remember({ map: { ...store.P.map, [d.cat]: x.value } }); }
@@ -285,6 +300,8 @@ for (const n of ['dragover', 'dragleave', 'drop']) document.addEventListener(n, 
   $('drop')?.classList.toggle('over', n === 'dragover');
   if (n === 'drop' && f.files[0]) { if (view() !== 'data') location.hash = 'data'; openFile(f.files[0]); }
 });
+matchMedia('(max-width:900px)').addEventListener('change', () => render());
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S().row && !$('dialog').open) ACT.unrow(); });
 addEventListener('hashchange', () => { if (view() !== 'data') Object.assign(job, { imp: null, msg: '', link: false }); render(); scrollTo(0, 0); });
 addEventListener('error', e => { console.error(e.error); toast(t('err.any'), 'undo', t('undo')); });
 addEventListener('unhandledrejection', e => { console.error(e.reason); toast(t('err.any'), 'undo', t('undo')); });

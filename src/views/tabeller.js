@@ -3,6 +3,7 @@ import { t } from '../app/i18n.js';
 import * as F from '../app/format.js';
 import { store } from '../app/model.js';
 import { opt } from './parts.js';
+import { ic } from '../app/icons.js';
 import { an, rowClass, amount, badge, p1, ruleText, rowHead } from './rparts.js';
 
 const cur = () => { const L = store.Q.tables; return L[Math.min(store.S.table, L.length - 1)]; };
@@ -17,14 +18,13 @@ export const quick = k => { const A = an(); return ({ level: A.levels, sum: A.ro
 export default function tabeller() {
   const { Q, S, R } = store, A = an(), T = cur(), cols = colsNow(T), rows = A.rows.filter(r => T.rows.includes(r.code)), all = ['amt', 'pct', 'rule', 'status', ...(Q.cmp >= 0 ? ['cmp', 'diff'] : [])];
   const box = (kind, k, label, on) => `<label class="ck"><input type="checkbox" id="${kind}-${esc(k)}" data-${kind}="${esc(k)}"${on ? ' checked' : ''}><span>${label}</span></label>`;
-  return `<h1>${esc(t('tb.title'))}</h1><p>${esc(t('tb.sub'))}</p>
-  <div class="two"><section class="pan"><h2>${esc(T.name || t('tb.default'))}</h2><p class="mut sm">${esc([R.title, R.cols[Q.col]].filter(Boolean).join(', '))}</p>
-  ${rows.length ? `<div class="scroll"><table id="tb"><thead><tr><th>${esc(t('pl.row'))}</th>${cols.map(c => `<th>${esc(head(c))}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr data-key="${esc(r.code)}" class="${r === A.base || r === A.levels.at(-1) ? 'band' : rowClass(r)}"><td>${rowHead(r)}</td>${cols.map(c => `<td${c === 'pct' ? ' class="pc"' : ''}>${c === 'status' ? badge(cell(A, r, c), true) : esc(cell(A, r, c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div><button class="pri" data-act="copyTable">${esc(t('tb.copy'))}</button>` : `<p>${esc(t('tb.empty'))}</p>`}</section>
-  <section class="pan"><div class="chips tools"><label>${esc(t('tb.pick'))}<select id="table">${Q.tables.map((x, i) => opt(i, x.name || t('tb.default'), x === T)).join('')}</select></label><button data-act="newTable">${esc(t('tb.new'))}</button>${Q.tables.length > 1 ? `<button data-act="delTable">${esc(t('tb.del'))}</button>` : ''}</div>
-  <label>${esc(t('tb.name'))}<input id="tname" maxlength="80" value="${esc(T.name)}" placeholder="${esc(t('tb.default'))}"></label>
-  <h3>${esc(t('tb.cols'))}</h3><div class="cks">${all.map(c => box('tcol', c, esc(t('col.' + c)), T.cols.includes(c))).join('')}</div>
-  <h3>${esc(t('tb.quick'))}</h3><div class="seg">${[['level', 'rp.levels'], ['sum', 'rp.sums'], ['missed', 'tb.missed'], ['pins', 'tb.pins'], ['all', 'rp.all']].map(([k, l]) => `<button data-act="quick" data-k="${k}">${esc(t(l))}</button>`).join('')}</div>
-  <h3>${esc(t('tb.rows'))}</h3><div class="cks one">${A.rows.map(r => box('trow', r.code, rowHead(r), T.rows.includes(r.code))).join('')}</div></section></div>`;
+  return `<div class="top"><button data-act="toReport2">${ic('back', 20)}${esc(t('rp.back'))}</button><button class="pri" data-act="copyTable">${esc(t('tb.copy'))}</button></div>
+  <div class="two"><section class="pan"><h1 class="h2">${esc(T.name || t('tb.default'))}</h1><p class="mut sm">${esc([R.title, R.cols[Q.col]].filter(Boolean).join(', '))}</p>
+  ${rows.length ? `<div class="scroll"><table id="tb"><thead><tr><th>${esc(t('pl.row'))}</th>${cols.map(c => `<th>${esc(head(c))}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr data-key="${esc(r.code)}" class="${r === A.base || r === A.levels.at(-1) ? 'band' : rowClass(r)}"><td>${rowHead(r)}</td>${cols.map(c => `<td${c === 'pct' ? ' class="pc"' : ''}>${c === 'status' ? badge(cell(A, r, c), true) : esc(cell(A, r, c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<p>${esc(t('tb.empty'))}</p>`}</section>
+  <section class="pan"><div class="seg">${[['level', 'rp.levels'], ['sum', 'rp.sums'], ['missed', 'tb.missed'], ['all', 'rp.all']].map(([k, l]) => `<button data-act="quick" data-k="${k}">${esc(t(l))}</button>`).join('')}</div>
+  <details class="more" data-key="edit"><summary>${esc(t('tb.edit'))}</summary><div class="cks">${all.map(c => box('tcol', c, esc(t('col.' + c)), T.cols.includes(c))).join('')}</div><h3>${esc(t('tb.rows'))}</h3><div class="cks one">${A.rows.map(r => box('trow', r.code, rowHead(r), T.rows.includes(r.code))).join('')}</div></details>
+  <label class="gap">${esc(t('tb.name'))}<input id="tname" maxlength="80" value="${esc(T.name)}" placeholder="${esc(t('tb.default'))}"></label>
+  <div class="chips tools"><label>${esc(t('tb.pick'))}<select id="table">${Q.tables.map((x, i) => opt(i, x.name || t('tb.default'), x === T)).join('')}</select></label><button data-act="newTable">${esc(t('tb.new'))}</button>${Q.tables.length > 1 ? `<button data-act="delTable">${esc(t('tb.del'))}</button>` : ''}</div></section></div>`;
 }
 /** Tabellen som formaterad HTML (Excel, Word, mejl) och som ren text. */
 export function tableForCopy() {
