@@ -26,6 +26,8 @@ npm install
 npm run check   # typkontroll, tester, bygge och klicktest
 ```
 
+`npm run pages` lägger den byggda sidan i `docs`, som GitHub Pages visar.
+
 Klicktestet kräver Playwright med Chromium. Öppna sedan `dist/index.html`.
 
 ## Struktur
