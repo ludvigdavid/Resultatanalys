@@ -4,10 +4,12 @@ Ett webbverktyg för att följa upp marginaler i en resultaträkning.
 
 **Färdig rapport** (startläget)
 
-- **Resultaträkning:** klicka på en rad för att se marginaler, vad raden består av och hur mycket som saknas till kravet.
-- **Dashboard:** marginal per resultatnivå, missade krav och kostnader per kontotyp. Allt leder till raden.
+- **Resultaträkning:** bara tabellen. Klicka på en rad för att se marginaler, vad raden består av och hur mycket som saknas till kravet.
+- **Översikt:** marginal per resultatnivå, missade krav och kostnader per kontotyp. Allt leder till raden.
 - **Krav och trösklar:** krav på en resultatnivå, en rad eller en kontotyp, i procent eller belopp, med tolerans.
-- **Tabeller:** välj rader och kolumner och kopiera med formatering till Excel eller PowerPoint.
+- **Tabeller** (ikonen vid resultaträkningen)**:** välj rader och kolumner och kopiera med formatering till Excel eller PowerPoint.
+
+Vyerna ligger i en ikonrad längst ner på mobilen och i huvudet på bredare skärmar. Färg, tema, språk och beräkningsbas väljs under kugghjulet.
 
 Rapporten klistras in från Excel eller läses från fil: radnamn först, sedan en eller flera beloppskolumner. Summor och resultatnivåer hittas genom att räkna efter, inte genom radernas namn.
 
