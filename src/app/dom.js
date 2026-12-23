@@ -15,7 +15,8 @@ export function morph(from, to) {
       for (const a of [...o.attributes]) if (!n.hasAttribute(a.name) && !(o.nodeName === 'DETAILS' && a.name === 'open')) o.removeAttribute(a.name);
       for (const a of n.attributes) if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value);
       morph(o, n);
-      if (o.nodeName === 'INPUT' && o.type !== 'file' && (forced || o !== document.activeElement) && o.value !== n.value) o.value = n.value;
+      if (o.nodeName === 'INPUT' && o.type === 'checkbox') /** @type {HTMLInputElement} */ (o).checked = n.hasAttribute('checked');
+      else if (o.nodeName === 'INPUT' && o.type !== 'file' && (forced || o !== document.activeElement) && o.value !== n.value) o.value = n.value;
       if (o.nodeName === 'SELECT' && o.value !== n.value) o.value = n.value;
     }
   });

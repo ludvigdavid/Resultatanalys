@@ -1,14 +1,21 @@
 # Resultatanalys
 
-Ett webbverktyg som visar var marginalen försvinner i en resultaträkning.
+Ett webbverktyg för att följa upp marginaler i en resultaträkning.
 
-- **Resultaträkning:** marginalen steg för steg, med nedbrytning till kund, produkt, region, konto och verifikat.
-- **Vad ändrades?** Skillnaden mot en annan period uppdelad i volym, mix, pris och kostnad.
-- **Räkna på åtgärder:** ändra pris, volym och kostnader, och se effekten på hela bolaget.
-- **Fördela kostnader:** välj nyckel per konto och se vilka kunder som byter tecken.
-- **Data:** läser Excel (.xlsx), CSV och SIE 4.
+**Färdig rapport** (startläget)
 
-Filer läses i webbläsaren. Den byggda sidan blockerar alla nätanrop, och siffrorna sparas bara om användaren själv sparar en arbetsfil. Exempelbolaget är påhittat. Lägg aldrig riktiga bolagsuppgifter i det här repot.
+- **Resultaträkning:** klicka på en rad för att se marginaler, vad raden består av och hur mycket som saknas till kravet.
+- **Dashboard:** marginal per resultatnivå, missade krav och kostnader per kontotyp. Allt leder till raden.
+- **Krav och trösklar:** krav på en resultatnivå, en rad eller en kontotyp, i procent eller belopp, med tolerans.
+- **Tabeller:** välj rader och kolumner och kopiera med formatering till Excel eller PowerPoint.
+
+Rapporten klistras in från Excel eller läses från fil: radnamn först, sedan en eller flera beloppskolumner. Summor och resultatnivåer hittas genom att räkna efter, inte genom radernas namn.
+
+**Transaktioner** (öppnas under Data)
+
+- Marginal per kund, produkt, region och verifikat, förklaring av förändringar, åtgärder och kostnadsfördelning. Läser Excel (.xlsx), CSV och SIE 4.
+
+Filer läses i webbläsaren. Den byggda sidan blockerar alla nätanrop, och siffrorna sparas bara om användaren själv sparar en arbetsfil. Krav, trösklar och radkoder sparas i webbläsaren. Exempelbolaget är påhittat. Lägg aldrig riktiga bolagsuppgifter i det här repot.
 
 ## Kom igång
 
@@ -30,7 +37,7 @@ Klicktestet kräver Playwright med Chromium. Öppna sedan `dist/index.html`.
 
 ## Regler
 
-- Belopp är heltal i ören. Avrundning sker bara i `format.js`.
+- Belopp i transaktioner är heltal i ören, belopp i rapporter står i rapportens egen enhet. Avrundning sker bara i `format.js`.
 - All text som visas går genom `esc()`, och alla fasta texter genom `t()` med nyckel i både `sv.js` och `en.js`.
 - Färger används bara via variablerna överst i `style.css`.
 - Ändras det sparade formatet: höj `VERSION` i `store.js` och lägg till ett steg i `MIGRATIONS`.

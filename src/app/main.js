@@ -3,6 +3,8 @@ import { csv, decode, parseSIE, guess, findTable, readTable, normalizeSigns } fr
 import { months } from '../core/dates.js';
 import { readXlsx } from '../core/xlsx.js';
 import { sample } from '../core/sample.js';
+import { parseReport } from '../core/report.js';
+import { sampleReport } from '../core/sample-report.js';
 import { esc, paint, toast, dialog } from './dom.js';
 import { t, setLang, lang } from './i18n.js';
 import * as F from './format.js';
@@ -13,11 +15,18 @@ import forandring from '../views/forandring.js';
 import atgarder, { SLIDERS } from '../views/atgarder.js';
 import fordelning from '../views/fordelning.js';
 import data, { job } from '../views/data.js';
+import rapport from '../views/rapport.js';
+import dashboard from '../views/dashboard.js';
+import krav from '../views/krav.js';
+import tabeller, { quick, tableForCopy } from '../views/tabeller.js';
+import { an } from '../views/rparts.js';
 
-const VIEWS = { resultat, forandring, atgarder, fordelning, data };
+/** Två lägen: en färdig rapport med krav, eller transaktioner som går att borra i. */
+const MODES = { report: { rapport, dashboard, krav, tabeller, data }, trans: { resultat, forandring, atgarder, fordelning, data } };
 const $ = i => /** @type {any} */ (document.getElementById(i));
 const S = () => store.S;
-const view = () => { const h = location.hash.slice(1); return Object.hasOwn(VIEWS, h) ? h : 'resultat'; };
+const views = () => MODES[store.mode];
+const view = () => { const h = location.hash.slice(1); return Object.hasOwn(views(), h) ? h : Object.keys(views())[0]; };
 let downloads = null;
 
 /* ---------- Rita ---------- */
@@ -32,19 +41,20 @@ function bar() {
 function render(force = false) {
   const v = view(), D = store.D;
   document.documentElement.lang = lang();
-  F.setScale(total(now().cells).int);
+  const trans = store.mode === 'trans';
+  if (trans) F.setScale(total(now().cells).int);
   paint($('head'), `<b>${esc(t('title'))}</b><span class="chips"><button data-act="undo"${store.canUndo ? '' : ' disabled'}>${esc(t('undo'))}</button><button data-act="redo"${store.canRedo ? '' : ' disabled'}>${esc(t('redo'))}</button><button data-act="settings">${esc(t('settings'))}</button></span>`);
   $('nav').setAttribute('aria-label', t('nav.label'));
-  paint($('nav'), Object.keys(VIEWS).map(k => `<a href="#${k}"${k === v ? ' aria-current="page"' : ''}>${esc(t('nav.' + k))}</a>`).join(''));
-  $('bar').hidden = v === 'data';
-  paint($('bar'), bar());
+  paint($('nav'), Object.keys(views()).map(k => `<a href="#${k}" data-key="${k}"${k === v ? ' aria-current="page"' : ''}>${esc(t('nav.' + k))}</a>`).join(''));
+  $('bar').hidden = v === 'data' || !trans;
+  if (trans) paint($('bar'), bar());
   let html;
-  try { html = VIEWS[v](); } catch (e) {
+  try { html = views()[v](); } catch (e) {
     console.error(e);
     html = `<h1>${esc(t('err.view'))}</h1><p>${esc(t('err.view2'))}</p>`;
   }
   paint($('view'), `<div data-key="${v}">${html}</div>`, force);
-  paint($('foot'), esc(D.demo ? t('foot.demo', { f: D.firm }) : t('foot.own')));
+  paint($('foot'), esc((trans ? D.demo : store.R.demo) ? t('foot.demo', { f: D.demo ? D.firm : store.R.title }) : t('foot.own')));
 }
 let queued = false;
 const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; render(); }); } };
@@ -62,7 +72,16 @@ function settings() {
 
 /* ---------- Läs in ---------- */
 const say = (msg, link = false) => { job.msg = msg; job.link = link; render(); $('view').querySelector('.msg')?.scrollIntoView({ block: 'nearest' }); };
+function openReport(raw, name) {
+  const r = parseReport(raw);
+  if (!r) return false;
+  store.mark(); store.setReport({ title: name, ...r }); job.imp = null;
+  const k = an().rows.filter(x => x.kids.length).length;
+  say(`${t('rd.loaded', { n: r.rows.length, k, c: r.cols[store.Q.col] })}${k ? '' : ' ' + t('rd.nosum')}`, true);
+  return true;
+}
 function openTable(raw, name, sheets = null, sheet = 0) {
+  if (openReport(raw, name === t('da.pasted') ? '' : name.replace(/\.\w+$/, ''))) return;
   const T = findTable(raw);
   if (!T && !sheets) return say(t('err.table'));
   job.imp = { T: T || { rows: [[]], offset: 0 }, map: T ? guess(T.rows[0]) : {}, name, sheets, sheet, mode: 'ny' };
@@ -79,7 +98,8 @@ async function openFile(f) {
     if (ext === 'xlsx') {
       let sheets; try { sheets = await readXlsx(buf); } catch (e) { console.error(e); return say(t('err.xlsx')); }
       if (!sheets.length) return say(t('err.xlsx'));
-      const best = sheets.reduce((b, s, i) => s.rows.length > sheets[b].rows.length ? i : b, 0);
+      const rep = sheets.findIndex(s => s.rows.length < 2000 && parseReport(s.rows));
+      const best = rep >= 0 ? rep : sheets.reduce((b, s, i) => s.rows.length > sheets[b].rows.length ? i : b, 0);
       return openTable(sheets[best].rows, f.name, sheets, best);
     }
     if (['se', 'si', 'sie'].includes(ext) || /^\s*#FLAGGA/.test(decode(buf.slice(0, 200), true))) {
@@ -118,7 +138,7 @@ function load() {
   say([t('ok.loaded', { n: F.n(added.length) }), ...notes].join(' '), true);
 }
 async function saveFile() {
-  const name = `resultatanalys-${S().from}-${S().to}.json`, body = store.toFile();
+  const name = store.mode === 'trans' ? `resultatanalys-${S().from}-${S().to}.json` : 'resultatanalys.json', body = store.toFile();
   try {
     if (downloads) await downloads.save({ filename: name, data: new Blob([body], { type: 'application/json' }) });
     else {
@@ -130,6 +150,20 @@ async function saveFile() {
     toast(t('ok.saved'));
   } catch (e) { console.error(e); toast(t('err.save')); }
 }
+const copyRich = ({ html, text }) => {
+  if (!window.ClipboardItem || !navigator.clipboard.write) return clip(text);
+  navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]).then(() => toast(t('copied')), () => clip(text));
+};
+const setup = q => { store.mark(); store.patchSetup(q); render(); };
+const newId = () => { const L = store.Q.rules.map(r => r.id); let i = L.length + 1; while (L.includes('r' + i)) i++; return 'r' + i; };
+const target = v => { const i = v.indexOf(':'); return { [v.slice(0, i)]: v.slice(i + 1) }; };
+const round1 = x => Math.round(x * 10) / 10;
+/** Nytt krav utgår från dagens nivå, så att man justerar i stället för att börja från noll. */
+function addRule(v) {
+  const g = target(v), A = an(), x = g.type ? A.types[g.type] : A.rows[A.at[g.row]].v, cost = x < 0 && !A.rows[A.at[g.row]]?.kids.some(i => A.rows[i].v > 0);
+  setup({ rules: [...store.Q.rules, { id: newId(), ...g, op: cost ? 'max' : 'min', unit: 'pct', value: round1((cost ? -1 : 1) * (A.share(x) || 0)), tol: store.Q.tol }] });
+}
+const editTable = p => { const L = store.Q.tables, i = Math.min(S().table, L.length - 1); setup({ tables: L.map((x, j) => j === i ? { ...x, ...(typeof p === 'function' ? p(x) : p) } : x) }); };
 const clip = text => navigator.clipboard.writeText(text).then(() => toast(t('copied')), () => toast(t('copy.fail')));
 
 /* ---------- Åtgärder: en tabell, en lyssnare ---------- */
@@ -160,6 +194,21 @@ const ACT = {
   },
   removeAction(e) { store.mark(); S().acts = S().acts.filter((_, i) => i !== +e.i); render(); },
   resetActions() { store.mark(); Object.assign(S(), { acts: [], dr: { p: 0, v: 0, m: 0, t: 0 }, g: 0 }); render(); },
+  show(e) { S().show = e.s; render(); },
+  row(e) { S().row = e.r; render(); },
+  unrow() { S().row = null; render(); },
+  open(e) { S().row = e.r; S().show = 'all'; go('rapport'); document.querySelector('#rp tr.on')?.scrollIntoView({ block: 'center' }); },
+  toRules() { go('krav'); },
+  pin(e) { const p = store.Q.pins; setup({ pins: p.includes(e.r) ? p.filter(x => x !== e.r) : [...p, e.r] }); },
+  addRule(e) { addRule(e.t || $('newrule').value); },
+  delRule(e) { setup({ rules: store.Q.rules.filter(r => r.id !== e.id) }); },
+  quick(e) { editTable({ rows: quick(e.k) }); },
+  newTable() { const L = store.Q.tables; store.mark(); store.patchSetup({ tables: [...L, { name: `${t('tb.pick')} ${L.length + 1}`, rows: quick('level'), cols: ['amt', 'pct'] }] }); S().table = L.length; render(true); },
+  delTable() { const i = S().table; store.mark(); store.patchSetup({ tables: store.Q.tables.filter((_, j) => j !== i) }); S().table = 0; render(true); },
+  copyTable() { copyRich(tableForCopy()); },
+  toTrans() { store.mark(); store.setMode('trans'); job.msg = ''; go('resultat'); },
+  toReport() { store.mark(); store.setMode('report'); job.msg = ''; go('rapport'); },
+  demoReport() { store.mark(); store.setReport(sampleReport()); job.imp = null; say(''); },
   copy() { clip(asText()); },
   template() { clip(['Datum\tFakturanr\tKund\tProdukt\tRegion\tTon\tIntäkt\tMaterialkostnad\tFraktkostnad\tProduktionskostnad', '2026-01-15\t1001\tKund A\tAluminium\tVäst\t12,5\t242500\t203750\t2375\t8000'].join('\n')); },
   paste() { const x = $('paste').value; if (x.trim()) openTable(csv(x), t('da.pasted')); },
@@ -186,6 +235,31 @@ document.addEventListener('change', e => {
   else if (d.scope) { store.mark(); if (x.value) s.f = { ...s.f, [d.scope]: x.value }; else delete s.f[d.scope]; }
   else if (d.keyFor) { store.mark(); s.keys = { ...s.keys, [d.keyFor]: x.value }; remember({ keys: { ...store.P.keys, [d.keyFor]: x.value } }); }
   else if (d.cat) { store.mark(); store.patchData({ map: { ...store.D.map, [d.cat]: x.value } }); if (d.cat[0] !== '@') remember({ map: { ...store.P.map, [d.cat]: x.value } }); }
+  else if (d.rule) {
+    let v = x.value;
+    if (d.f === 'value' || d.f === 'tol') { v = parseFloat(v); if (isNaN(v)) return render(true); if (d.f === 'tol') v = Math.max(0, v); }
+    const A = an();
+    return setup({ rules: store.Q.rules.map(r => {
+      if (r.id !== d.rule) return r;
+      if (d.f === 'target') { const { row: _r, type: _t, ...rest } = r; return { ...rest, ...target(v) }; }
+      const n = { ...r, [d.f]: v };
+      if (d.f === 'unit') { const B = Math.abs((A.rows[A.at[r.base]] || A.base).v) / 100, k = v === 'amt' ? B : 1 / B; n.value = v === 'amt' ? Math.round(r.value * k) : round1(r.value * k); n.tol = v === 'amt' ? Math.round(r.tol * k) : round1(r.tol * k); }
+      return n;
+    }) });
+  }
+  else if (d.q) {
+    const k = d.q, v = x.value;
+    if (k === 'base' || k === 'unit') return setup({ [k]: v.trim() });
+    if (k === 'col') return setup({ col: +v, cmp: store.Q.cmp === +v ? -1 : store.Q.cmp });
+    if (k === 'cmp') return setup({ cmp: +v });
+    const n = Math.max(0, parseFloat(v)); if (isNaN(n)) return render(true);
+    return setup(k === 'tol' ? { tol: n } : { thr: { ...store.Q.thr, [k]: n } });
+  }
+  else if (i === 'rtype') return setup({ types: { ...store.Q.types, [d.code]: x.value } });
+  else if (i === 'table') { s.table = +x.value; return render(true); }
+  else if (i === 'tname') return editTable({ name: x.value.trim() });
+  else if (d.tcol) return editTable(T => ({ cols: x.checked ? [...T.cols, d.tcol] : T.cols.filter(c => c !== d.tcol) }));
+  else if (d.trow) return editTable(T => ({ rows: x.checked ? [...T.rows, d.trow] : T.rows.filter(c => c !== d.trow) }));
   else if (d.map) job.imp.map[d.map] = +x.value;
   else return;
   render();
@@ -215,14 +289,14 @@ addEventListener('hashchange', () => { if (view() !== 'data') Object.assign(job,
 addEventListener('error', e => { console.error(e.error); toast(t('err.any'), 'undo', t('undo')); });
 addEventListener('unhandledrejection', e => { console.error(e.reason); toast(t('err.any'), 'undo', t('undo')); });
 /* Fråga innan fliken stängs om egna siffror finns inlästa. */
-addEventListener('beforeunload', e => { if (!store.D.demo && !IS_ARTIFACT) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (!(store.D.demo && store.R.demo) && !IS_ARTIFACT) e.preventDefault(); });
 
 /* ---------- Start ---------- */
-function start(saved) { if (saved?.S && store.D.demo) store.restore(saved.S); setLang(store.P.lang); theme(); render(); }
+function start(saved) { if (saved?.S) { store.restore(saved.S, saved.Q); if (saved.mode === 'trans') store.setMode('trans'); } setLang(store.P.lang); theme(); render(); }
 const claude = /** @type {any} */ (window).claude;
 if (IS_ARTIFACT && claude) {
   claude.use?.('downloads').then(d => { downloads = d; }, () => {});
   /* Bara vyvalen för exemplet följer med vid en ny version, aldrig inlästa siffror. */
-  claude.hot?.snapshot?.(() => store.D.demo ? { S: S() } : {});
+  claude.hot?.snapshot?.(() => store.D.demo && store.R.demo ? { S: S(), Q: store.Q, mode: store.mode } : {});
   if (claude.hot?.ready) claude.hot.ready(start); else start(claude.hot?.data);
 } else start();
