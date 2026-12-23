@@ -301,7 +301,19 @@ for (const n of ['dragover', 'dragleave', 'drop']) document.addEventListener(n, 
   $('drop')?.classList.toggle('over', n === 'dragover');
   if (n === 'drop' && f.files[0]) { if (view() !== 'data') location.hash = 'data'; openFile(f.files[0]); }
 });
-matchMedia('(max-width:900px)').addEventListener('change', () => render());
+/* Safari på iPhone kan rulla sidan bakom en panel trots overflow:hidden. Släpp bara igenom drag som panelen själv kan ta emot. */
+const small = matchMedia('(max-width:900px)');
+let touchY = 0;
+document.addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, { passive: true });
+document.addEventListener('touchmove', e => {
+  const panel = $('dialog').open ? $('dialog') : small.matches && document.querySelector('.side.open');
+  if (!panel || e.touches.length > 1) return;
+  const dy = touchY - e.touches[0].clientY, room = panel.scrollHeight - panel.clientHeight;
+  touchY = e.touches[0].clientY;
+  const own = panel.contains(/** @type {Node} */ (e.target)) && (dy < 0 ? panel.scrollTop > 0 : panel.scrollTop < room - 1);
+  if (!own && e.cancelable) e.preventDefault();
+}, { passive: false });
+small.addEventListener('change', () => render());
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S().row && !$('dialog').open) ACT.unrow(); });
 addEventListener('hashchange', () => { if (view() !== 'data') Object.assign(job, { imp: null, msg: '', link: false }); render(); scrollTo(0, 0); });
 addEventListener('error', e => { console.error(e.error); toast(t('err.any'), 'undo', t('undo')); });

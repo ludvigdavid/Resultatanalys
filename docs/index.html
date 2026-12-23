@@ -104,9 +104,10 @@ header{gap:8px}nav{position:fixed;left:0;right:0;bottom:0;z-index:5;gap:0;backgr
 nav a{flex:1 1 0;flex-direction:column;justify-content:center;gap:2px;padding:8px 2px 7px;font-size:12px;border-radius:0;color:var(--mute)}nav a[aria-current]{background:none;color:var(--accent)}nav a[aria-current] svg{stroke-width:2.6}
 main{padding-block:16px 24px}footer{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 #toast{bottom:calc(78px + env(safe-area-inset-bottom))}
+html:has(.side.open),html:has(dialog[open]){overflow:hidden}
 .scrim{display:block;position:fixed;inset:0;background:#0007;z-index:6}
 .grab{display:block;width:40px;height:4px;border-radius:2px;background:var(--line);margin:-6px auto 10px}
-dialog{margin:auto auto 0;width:100%;max-width:640px;border:0;border-radius:18px 18px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom));max-height:88vh}}
+dialog{margin:auto auto 0;width:100%;max-width:640px;border:0;border-radius:18px 18px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom));max-height:88vh;overscroll-behavior:contain}}
 @media(hover:hover){.tiles button:hover{border-color:var(--ink)}button:hover:not(:disabled){border-color:var(--ink)}#head button:hover:not(:disabled){border-color:var(--head-ink)}tr[data-act]:hover,.wf[data-act]:hover{background:var(--select)}}
 @media(max-width:640px){
 #pl thead{display:none}#pl tr{display:grid;grid-template-columns:minmax(0,1fr) auto 3.5em 4.1em;border-bottom:1px solid var(--line);padding-block:4px}#pl tr.tot{border-color:var(--ink)}
@@ -2314,7 +2315,7 @@ dialog{margin:auto auto 0;width:100%;max-width:640px;border:0;border-radius:18px
   ${store.mode === "report" ? `<section class="pan" data-key="report"><h2>${esc(t("settings.report"))}</h2>
   <div class="set"><b>${esc(t("settings.rows"))}</b><div class="seg even n3" role="group" aria-label="${esc(t("settings.rows"))}">${[["all", "rp.all"], ["sum", "rp.sums"], ["level", "rp.levels"]].map(([k2, l]) => `<button id="show-${k2}" data-act="show" data-s="${k2}" aria-pressed="${show === k2}">${esc(t(l))}</button>`).join("")}</div></div>
   ${reportSettings()}</section>` : ""}</div>
-  <p class="mut sm gap">${esc(t("settings.about", { v: "0.3.1" }))}</p>`;
+  <p class="mut sm gap">${esc(t("settings.about", { v: "0.3.2" }))}</p>`;
   }
 
   // src/views/tabeller.js
@@ -2909,7 +2910,23 @@ dialog{margin:auto auto 0;width:100%;max-width:640px;border:0;border-radius:18px
       openFile(f.files[0]);
     }
   });
-  matchMedia("(max-width:900px)").addEventListener("change", () => render());
+  var small = matchMedia("(max-width:900px)");
+  var touchY = 0;
+  document.addEventListener("touchstart", (e) => {
+    touchY = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    const panel = $("dialog").open ? $("dialog") : small.matches && document.querySelector(".side.open");
+    if (!panel || e.touches.length > 1) return;
+    const dy = touchY - e.touches[0].clientY, room = panel.scrollHeight - panel.clientHeight;
+    touchY = e.touches[0].clientY;
+    const own = panel.contains(
+      /** @type {Node} */
+      e.target
+    ) && (dy < 0 ? panel.scrollTop > 0 : panel.scrollTop < room - 1);
+    if (!own && e.cancelable) e.preventDefault();
+  }, { passive: false });
+  small.addEventListener("change", () => render());
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && S().row && !$("dialog").open) ACT.unrow();
   });

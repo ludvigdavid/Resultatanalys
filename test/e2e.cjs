@@ -116,6 +116,16 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
     assert.equal(await m.isVisible('.side'), false); await m.tap('#rp [data-r=N3]'); assert.ok(await m.isVisible('.side')); await m.screenshot({ path: 'shots/mobil-panel.png' });
     await m.tap('.closer'); assert.equal(await m.isVisible('.side'), false); await m.tap('#rp [data-r=N1]'); await m.waitForSelector('.side'); await m.touchscreen.tap(180, 90); assert.equal(await m.isVisible('.side'), false); await m.context().close();
   });
+  await step('mobil: bakgrunden står still medan panelen är öppen', async () => {
+    const m = await open({ viewport: { width: 390, height: 600 }, isMobile: true, hasTouch: true }), cdp = await m.context().newCDPSession(m);
+    const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const drag = async (x, y, d) => { await touch('touchStart', [{ x, y }]); for (let i = 1; i <= 10; i++) { await touch('touchMove', [{ x, y: y + d * i / 10 }]); await m.waitForTimeout(16); } await touch('touchEnd', []); await m.waitForTimeout(400); }, at = () => m.evaluate(() => [Math.round(scrollY), Math.round(document.querySelector('.side')?.scrollTop ?? -1)]);
+    await drag(190, 500, -300); const start = (await at())[0]; assert.ok(start > 100);
+    await m.locator('#rp [data-r=N3]').tap(); await m.waitForSelector('.side'); const y = (await at())[0];
+    await drag(190, 90, -80); await drag(190, 550, -350); await drag(190, 550, -350); let s = await at(); assert.equal(s[0], y); assert.ok(s[1] > 0, 'panelen rullar');
+    await drag(190, 200, 350); await drag(190, 200, 350); await drag(190, 200, 350); s = await at(); assert.deepEqual(s, [y, 0]);
+    await m.tap('.closer'); assert.equal((await at())[0], y); await drag(190, 500, -200); assert.ok((await at())[0] > y); await m.context().close();
+  });
   await q.context().close();
   };
   const transFlow = async () => {
