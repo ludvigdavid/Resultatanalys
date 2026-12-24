@@ -5,7 +5,7 @@ import { esc } from '../app/dom.js';
 import { t } from '../app/i18n.js';
 import * as F from '../app/format.js';
 import { store, accName, cat } from '../app/model.js';
-import { opt } from './parts.js';
+import { opt, fold } from './parts.js';
 
 /** Läget för pågående inläsning. Hör till den här vyn och nollställs när man lämnar den. */
 export const job = { imp: null, msg: '', link: false };
@@ -26,11 +26,11 @@ const drop = (label = t('da.pick')) => `<div class="drop" id="drop"><label class
 function report() {
   const { R, Q } = store;
   return `<h1>${esc(t('nav.data'))}</h1>${status()}
-  <div class="two"><section class="pan"><h2>${esc(t('rd.load'))}</h2><p>${esc(t('rd.paste2'))}</p><textarea id="paste" rows="3" placeholder="${esc(t('rd.ph'))}" aria-label="${esc(t('da.paste1'))}"></textarea><button class="pri full" data-act="paste">${esc(t('da.load'))}</button>
-  ${drop(t('rd.drop'))}${job.imp ? `<div data-key="pending">${pending()}</div>` : ''}<p class="mut sm">${esc(t('rd.sub'))}</p></section>
-  <section class="pan"><h2>${esc(t('rd.title'))}</h2><p><b>${esc(R.title || t('nav.rapport'))}</b><br><span class="mut sm">${esc(t('rd.info', { n: R.rows.length, c: R.cols[Q.col] }))} ${R.demo ? esc(t('da.demo')) : ''}</span></p>
-  <div class="chips"><button data-act="save">${esc(t('da.save'))}</button>${R.demo ? '' : `<button data-act="demoReport">${esc(t('da.back'))}</button>`}</div>
-  <details class="more" data-key="fmt"><summary>${esc(t('rd.what'))}</summary><p>${esc(t('rd.what2'))}</p><button data-act="toTrans">${esc(t('rd.trans'))}</button></details></section></div>`;
+  <div class="stack folds">${fold('load', t('rd.load'), `<p>${esc(t('rd.paste2'))}</p><textarea id="paste" rows="3" placeholder="${esc(t('rd.ph'))}" aria-label="${esc(t('da.paste1'))}"></textarea><button class="pri full" data-act="paste">${esc(t('da.load'))}</button>
+  ${drop(t('rd.drop'))}${job.imp ? `<div data-key="pending">${pending()}</div>` : ''}<p class="mut sm">${esc(t('rd.sub'))}</p>`, { open: true })}
+  ${fold('mine', t('rd.title'), `<p><b>${esc(R.title || t('nav.rapport'))}</b><br><span class="mut sm">${esc(t('rd.info', { n: R.rows.length, c: R.cols[Q.col] }))} ${R.demo ? esc(t('da.demo')) : ''}</span></p>
+  <div class="chips"><button data-act="save">${esc(t('da.save'))}</button>${R.demo ? '' : `<button data-act="demoReport">${esc(t('da.back'))}</button>`}</div>`)}
+  ${fold('fmt', t('rd.what'), `<p>${esc(t('rd.what2'))}</p><button data-act="toTrans">${esc(t('rd.trans'))}</button>`)}</div>`;
 }
 export default function data() {
   if (store.mode === 'report') return report();

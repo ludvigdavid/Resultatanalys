@@ -18,3 +18,8 @@ export function headline(T0, T1, effects) {
   return t(d < 0 ? 'head.down' : 'head.up', { w, x: F.short(Math.abs(d)), e: F.low(t('eff.' + e.id)) });
 }
 export const effHelp = id => EFFECTS.includes(id) && id.startsWith('u_') ? t('help.u') : t('help.' + id);
+
+const folds = new Map();
+/** En ruta som fälls ut från rubriken. Vad som är öppet minns appen tills den laddas om. */
+export const fold = (key, title, body, { open = false, cls = 'pan' } = {}) => `<details class="fold ${cls}" data-key="${key}" data-fold="${key}"${folds.get(key) ?? open ? ' open' : ''}><summary><h2>${esc(title)}</h2></summary>${body}</details>`;
+export const setFold = (key, open) => folds.set(key, open);

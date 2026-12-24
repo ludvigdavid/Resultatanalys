@@ -9,7 +9,7 @@ import { esc, paint, toast, dialog } from './dom.js';
 import { t, setLang, lang } from './i18n.js';
 import * as F from './format.js';
 import { store, now, total, val, accName, cat, selNow, distinct } from './model.js';
-import { opt } from '../views/parts.js';
+import { opt, setFold } from '../views/parts.js';
 import resultat, { found, asText } from '../views/resultat.js';
 import forandring from '../views/forandring.js';
 import atgarder, { SLIDERS } from '../views/atgarder.js';
@@ -285,6 +285,7 @@ document.addEventListener('change', e => {
   else return;
   render();
 });
+document.addEventListener('toggle', e => { const d = /** @type {HTMLDetailsElement} */ (e.target); if (d.dataset?.fold) setFold(d.dataset.fold, d.open); }, true);
 document.addEventListener('input', e => {
   const x = /** @type {any} */ (e.target), k = x.dataset.sl, s = S();
   if (x.id === 'search') s.search = x.value;

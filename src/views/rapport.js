@@ -4,7 +4,7 @@ import { t } from '../app/i18n.js';
 import { ic } from '../app/icons.js';
 import * as F from '../app/format.js';
 import { store } from '../app/model.js';
-import { opt, track } from './parts.js';
+import { opt, track, fold } from './parts.js';
 import { an, rowClass, p1, amount, badge, ruleText, ruleActual, gapText, ruleEditor, rowHead, name, pill } from './rparts.js';
 
 let was = false;
@@ -29,6 +29,6 @@ function detail(A, r) {
   <dl>${bases.map(b => `<div><dt>${esc(t('rp.of', { b: F.low(b.label) }))}</dt><dd>${p1(r.v / Math.abs(b.v) * 100)}</dd></div>`).join('')}${r.c == null ? '' : `<div><dt>${esc(R.cols[Q.cmp])}</dt><dd>${amount(r.c)} (${F.signed(r.d, amount)}${r.dp == null ? '' : ', ' + F.signed(r.dp, p1)})</dd></div>`}</dl>
   ${rules.map(x => `<div class="rule ${x.status || ''}" data-key="${esc(x.id)}"><div class="chips">${badge(x.status)}<span class="sm">${x.status ? esc(gapText(x)) : ''}</span></div>${ruleEditor(x, 'side')}</div>`).join('')}
   ${rules.length ? '' : `<button class="pri full" data-key="set" data-act="addRule" data-t="row:${esc(r.code)}">${esc(t('rp.addrule'))}</button>`}
-  ${kids.length ? `<h3>${esc(t('rp.parts'))}</h3>${kids.map((k, i) => `<button class="wf" data-key="${esc(k.code)}" data-act="row" data-r="${esc(k.code)}"><span>${esc(k.label)}</span>${track(...bars[i], lo, hi, k.v < 0 ? 'neg' : 'pos')}<span>${amount(k.v)}</span></button>`).join('')}` : ''}
+  ${kids.length ? fold('parts', t('rp.parts'), kids.map((k, i) => `<button class="wf" data-key="${esc(k.code)}" data-act="row" data-r="${esc(k.code)}"><span>${esc(k.label)}</span>${track(...bars[i], lo, hi, k.v < 0 ? 'neg' : 'pos')}<span>${amount(k.v)}</span></button>`).join(''), { open: true, cls: 'bare' }) : ''}
   ${r.type ? `<label class="gap" data-key="type">${esc(t('rp.type'))}<select id="rtype" data-code="${esc(r.code)}">${TYPES.map(k => opt(k, t('type.' + k), k === r.type)).join('')}</select></label>${typed.map(x => `<p class="sm">${esc(t('rp.typesum', { t: F.low(name(x)) }))}: ${ruleActual(x)}, ${esc(F.low(ruleText(x)))} ${badge(x.status)}</p>`).join('')}` : ''}`;
 }
