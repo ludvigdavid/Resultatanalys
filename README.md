@@ -17,7 +17,7 @@ Rapporten klistras in från Excel eller läses från fil: radnamn först, sedan 
 
 - Marginal per kund, produkt, region och verifikat, förklaring av förändringar, åtgärder och kostnadsfördelning. Läser Excel (.xlsx), CSV och SIE 4.
 
-Filer läses i webbläsaren. Den byggda sidan blockerar alla nätanrop, och siffrorna sparas bara om användaren själv sparar en arbetsfil. Krav, trösklar och radkoder sparas i webbläsaren. Exempelbolaget är påhittat. Lägg aldrig riktiga bolagsuppgifter i det här repot.
+Filer läses i webbläsaren. Den byggda sidan får bara kontakta sin egen adress, för att se om det finns en ny version, och siffrorna sparas bara om användaren själv sparar en arbetsfil. Krav, trösklar och radkoder sparas i webbläsaren. Exempelbolaget är påhittat. Lägg aldrig riktiga bolagsuppgifter i det här repot.
 
 ## Kom igång
 

@@ -19,6 +19,7 @@ import rapport from '../views/rapport.js';
 import dashboard from '../views/dashboard.js';
 import krav, { newRuleForm } from '../views/krav.js';
 import settings from '../views/settings.js';
+import { canUpdate, check, reload, tried, update } from './update.js';
 import { ic } from './icons.js';
 import tabeller, { quick, tableForCopy } from '../views/tabeller.js';
 import { an, codeWidth } from '../views/rparts.js';
@@ -219,6 +220,8 @@ const ACT = {
     store.patchSetup({ rules: store.Q.rules.map(x => x === r ? { ...r, value: Math.round((r.value + by * +e.by) * 100) / 100 } : x) });
     render(true);
   },
+  async checkUpdate() { update.state = 'checking'; render(); await check(); render(); },
+  updateNow,
   toTables() { go('tabeller'); },
   toReport2() { go('rapport'); },
   delRule(e) { setup({ rules: store.Q.rules.filter(r => r.id !== e.id) }); },
@@ -331,12 +334,37 @@ addEventListener('hashchange', () => { if (view() !== 'data') Object.assign(job,
 addEventListener('error', e => { console.error(e.error); toast(t('err.any'), 'undo', t('undo')); });
 addEventListener('unhandledrejection', e => { console.error(e.reason); toast(t('err.any'), 'undo', t('undo')); });
 /* Fråga innan fliken stängs om egna siffror finns inlästa. */
-addEventListener('beforeunload', e => { if (!(store.D.demo && store.R.demo) && !IS_ARTIFACT) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (!updating && !(store.D.demo && store.R.demo) && !IS_ARTIFACT) e.preventDefault(); });
+
+/* ---------- Uppdatering ---------- */
+/* Som i Lirakorpen: kollas vid start, när appen öppnas igen och var tionde minut. Omladdningen sker av sig själv när inget pågår,
+   annars visas en knapp. Det som är inläst följer med i sessionStorage och tas bort därifrån direkt efteråt. */
+let updating = false;
+const CARRY = 'resultatanalys.carry';
+function updateNow() {
+  try { sessionStorage.setItem(CARRY, store.pack()); } catch { return toast(t('up.big')); }
+  updating = true; reload();
+}
+const idle = () => store.D.demo && store.R.demo && !store.canUndo && !S().row && !job.imp && !$('dialog').open && !document.activeElement?.matches('input,select,textarea');
+let checked = 0;
+async function autoUpdate() {
+  if (Date.now() - checked < 60e3) return;
+  checked = Date.now();
+  if (!await check() || tried()) return;
+  if (idle()) updateNow(); else toast(t('up.new', { v: update.version }), 'updateNow', t('up.now'));
+}
+if (canUpdate) {
+  autoUpdate(); setInterval(autoUpdate, 10 * 60e3);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoUpdate(); });
+  addEventListener('pageshow', e => { if (e.persisted) autoUpdate(); });
+}
 
 /* ---------- Start ---------- */
 /* Laddningssidan tonas bort av CSS, så den kan aldrig fastna. Här städas den bara undan. */
 $('splash').addEventListener('animationend', e => { if (e.target === $('splash')) $('splash').remove(); });
-function start(saved) { if (saved?.S) { store.restore(saved.S, saved.Q); if (saved.mode === 'trans') store.setMode('trans'); } setLang(store.P.lang); theme(); render(); }
+function start(saved) {
+  try { const c = sessionStorage.getItem(CARRY); if (c) { sessionStorage.removeItem(CARRY); store.unpack(c); } } catch { /* lagringen är blockerad: börja med exemplet */ }
+  if (saved?.S) { store.restore(saved.S, saved.Q); if (saved.mode === 'trans') store.setMode('trans'); } setLang(store.P.lang); theme(); render(); }
 const claude = /** @type {any} */ (window).claude;
 if (IS_ARTIFACT && claude) {
   claude.use?.('downloads').then(d => { downloads = d; }, () => {});

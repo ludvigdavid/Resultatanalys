@@ -121,6 +121,20 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
     assert.equal(await m.evaluate(() => document.elementFromPoint(195, 820).closest('#splash')?.id), 'splash'); await m.waitForTimeout(700); await m.screenshot({ path: 'shots/laddning.png' });
     await m.waitForSelector('#splash', { state: 'detached', timeout: 3000 }); await nav(m, 'krav'); await m.context().close();
   });
+  await step('ny version: laddar om av sig själv, frågar när egna siffror finns och tar med dem', async () => {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'sv-SE', reducedMotion: 'reduce' }), m = await c.newPage(), now = JSON.parse(fs.readFileSync('dist/version.json', 'utf8')).version;
+    m.setDefaultTimeout(8000); m.on('pageerror', e => errors.push(e.message));
+    let page = fs.readFileSync('dist/index.html', 'utf8').replaceAll(`"${now}"`, '"0.0.1"'), latest = now, loads = 0;
+    await c.route('http://app.test/**', r => { const u = r.request().url(); if (u.includes('version.json')) return r.fulfill({ json: { version: latest } }); if (r.request().resourceType() !== 'document') return r.fulfill({ status: 204 }); loads++; return r.fulfill({ contentType: 'text/html', body: page }); });
+    /* Servern har kvar den gamla sidan: en omladdning, ingen slinga. */
+    await m.goto('http://app.test/'); await m.waitForURL(/v=/); await m.waitForSelector('#splash', { state: 'detached' }); await m.waitForTimeout(300); assert.equal(loads, 2);
+    page = fs.readFileSync('dist/index.html', 'utf8'); await m.click('[data-act=settings]'); await m.waitForSelector('.about [data-act=updateNow]'); await m.click('.about [data-act=updateNow]');
+    await m.waitForFunction(v => document.querySelector('.about')?.textContent.includes('Version ' + v), now); await m.click('[data-act=checkUpdate]'); await m.waitForFunction(() => /senaste versionen/.test(document.querySelector('.about').textContent));
+    await nav(m, 'data'); await m.fill('#paste', 'Rad\tUtfall\nT Omsättning\t1000\nR1 Intäkter\t900\nR2 Material\t-500\nB1 Bruttoresultat\t400\n'); await m.click('[data-act=paste]'); await m.waitForSelector('.msg a');
+    latest = '99.0.0'; await nav(m, 'krav'); await m.click('[data-act=settings]'); await m.click('[data-act=checkUpdate]'); await m.click('.about [data-act=updateNow]'); await m.waitForURL(/v=99/);
+    await m.waitForSelector('#splash', { state: 'detached' }); await nav(m, 'rapport'); assert.match(await txt(m, '#rp'), /Bruttoresultat/); assert.equal(await m.locator('#rp tbody tr').count(), 4); assert.equal(await m.evaluate(() => sessionStorage.length), 0);
+    await c.close();
+  });
   await step('mobil: bakgrunden står still medan panelen är öppen', async () => {
     const m = await open({ viewport: { width: 390, height: 600 }, isMobile: true, hasTouch: true }), cdp = await m.context().newCDPSession(m);
     const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });

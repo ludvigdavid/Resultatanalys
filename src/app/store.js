@@ -136,6 +136,16 @@ export function createStore(storage) {
       if (r) { R = r; Q = cleanSetup(o.setup, r); mode = 'report'; keepSetup(this); } else { D = d; S = cleanState(o.state, d); mode = 'trans'; }
       return true;
     },
+    /** Allt i minnet, för att följa med över en omladdning. Exempeldata skickas inte med. */
+    pack: () => JSON.stringify({ D: D.demo ? null : D, R: R.demo ? null : R, S, Q, mode }),
+    unpack(text) {
+      let o; try { o = JSON.parse(text); } catch { return false; }
+      const d = o?.D && cleanData(o.D), r = o?.R && cleanReport(o.R);
+      if (!o?.S || o.D && !d || o.R && !r) return false;
+      if (d) D = d; if (r) R = r;
+      S = cleanState(o.S, D); Q = cleanSetup(o.Q, R); mode = o.mode === 'trans' ? 'trans' : 'report';
+      return true;
+    },
     restore(s, q) { S = cleanState(s, D); if (q) Q = cleanSetup(q, R); },
   };
 }

@@ -8,7 +8,7 @@ mkdirSync('dist', { recursive: true });
 for (const artifact of [false, true]) {
   const r = await build({ entryPoints: ['src/app/main.js'], bundle: true, write: false, format: 'iife', target: 'es2022', charset: 'utf8', define: { APP_VERSION: JSON.stringify(version), IS_ARTIFACT: String(artifact) } });
   const parts = {
-    '<!--CSP-->': artifact ? '' : `<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';font-src data:;img-src data: 'self';manifest-src 'self';form-action 'none';base-uri 'none'">`,
+    '<!--CSP-->': artifact ? '' : `<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';font-src data:;img-src data: 'self';manifest-src 'self';connect-src 'self';form-action 'none';base-uri 'none'">`,
     '<!--ICONS-->': artifact ? '' : `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(icon)}"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest">`,
     '<!--ICON-->': icon,
     '/*FONT*/': `@font-face{font-family:"Schibsted Grotesk";font-weight:400 900;src:url(data:font/woff2;base64,${font}) format("woff2")}`,
@@ -20,4 +20,5 @@ for (const artifact of [false, true]) {
   for (const k in parts) html = html.replace(k, () => parts[k]);
   writeFileSync(`dist/${artifact ? 'artifact' : 'index'}.html`, html);
 }
+writeFileSync('dist/version.json', JSON.stringify({ version }) + '\n');
 console.log('byggd', version);

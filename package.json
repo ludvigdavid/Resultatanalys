@@ -1,6 +1,6 @@
 {
   "name": "resultatanalys",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,7 +10,7 @@
     "e2e": "node test/e2e.cjs",
     "check": "npm run typecheck && npm test && npm run build && npm run e2e",
     "icons": "node tools/icons.cjs",
-    "pages": "npm run build && mkdir -p docs && cp dist/index.html static/* docs/ && touch docs/.nojekyll"
+    "pages": "npm run build && mkdir -p docs && cp dist/index.html dist/version.json static/* docs/ && touch docs/.nojekyll"
   },
   "devDependencies": {
     "@fontsource-variable/schibsted-grotesk": "^5.3.1",
