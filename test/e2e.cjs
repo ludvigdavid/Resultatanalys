@@ -28,11 +28,11 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
 (async () => {
   const b = await pw.chromium.launch(), errors = [], requests = [];
   const open = async (o = {}) => {
-    const c = await b.newContext({ viewport: { width: 1280, height: 950 }, locale: 'sv-SE', timezoneId: 'Europe/Stockholm', ...o }), p = await c.newPage();
+    const c = await b.newContext({ viewport: { width: 1280, height: 950 }, locale: 'sv-SE', timezoneId: 'Europe/Stockholm', reducedMotion: o.splash ? 'no-preference' : 'reduce', ...o }), p = await c.newPage();
     p.setDefaultTimeout(8000);
     p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
     p.on('request', r => /^https?:/.test(r.url()) && requests.push(r.url())); p.on('dialog', d => d.accept());
-    await p.goto(URL); return p;
+    await p.goto(URL); if (!o.splash) await p.waitForSelector('#splash', { state: 'detached' }); return p;
   };
   const step = async (name, fn) => { try { await fn(); console.log('ok  ', name); } catch (e) { console.log('FEL ', name, '\n', e.message); process.exitCode = 1; } };
   const nav = async (p, v) => { if (v === 'tabeller') { await nav(p, 'rapport'); await p.click('[data-act=toTables]'); } else await p.click(v === 'settings' ? '[data-act=settings]' : `nav a[href="#${v}"]`); await p.waitForSelector(`#view > [data-key="${v}"]`); }, txt = (p, s) => p.locator(s).first().innerText();
@@ -115,6 +115,11 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
     assert.equal(bar.bottom, bar.H); assert.equal(bar.low, 0);
     assert.equal(await m.isVisible('.side'), false); await m.tap('#rp [data-r=N3]'); assert.ok(await m.isVisible('.side')); await m.screenshot({ path: 'shots/mobil-panel.png' });
     await m.tap('.closer'); assert.equal(await m.isVisible('.side'), false); await m.tap('#rp [data-r=N1]'); await m.waitForSelector('.side'); await m.touchscreen.tap(180, 90); assert.equal(await m.isVisible('.side'), false); await m.context().close();
+  });
+  await step('laddningssidan täcker appen, tonar bort och lämnar den klickbar', async () => {
+    const m = await open({ viewport: { width: 390, height: 844 }, splash: true }); assert.ok(await m.isVisible('#splash'));
+    assert.equal(await m.evaluate(() => document.elementFromPoint(195, 820).closest('#splash')?.id), 'splash'); await m.waitForTimeout(700); await m.screenshot({ path: 'shots/laddning.png' });
+    await m.waitForSelector('#splash', { state: 'detached', timeout: 3000 }); await nav(m, 'krav'); await m.context().close();
   });
   await step('mobil: bakgrunden står still medan panelen är öppen', async () => {
     const m = await open({ viewport: { width: 390, height: 600 }, isMobile: true, hasTouch: true }), cdp = await m.context().newCDPSession(m);

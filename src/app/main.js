@@ -322,6 +322,8 @@ addEventListener('unhandledrejection', e => { console.error(e.reason); toast(t('
 addEventListener('beforeunload', e => { if (!(store.D.demo && store.R.demo) && !IS_ARTIFACT) e.preventDefault(); });
 
 /* ---------- Start ---------- */
+/* Laddningssidan tonas bort av CSS, så den kan aldrig fastna. Här städas den bara undan. */
+$('splash').addEventListener('animationend', e => { if (e.target === $('splash')) $('splash').remove(); });
 function start(saved) { if (saved?.S) { store.restore(saved.S, saved.Q); if (saved.mode === 'trans') store.setMode('trans'); } setLang(store.P.lang); theme(); render(); }
 const claude = /** @type {any} */ (window).claude;
 if (IS_ARTIFACT && claude) {

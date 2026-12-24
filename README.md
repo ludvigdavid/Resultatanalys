@@ -28,6 +28,8 @@ npm run check   # typkontroll, tester, bygge och klicktest
 
 `npm run pages` lägger den byggda sidan i `docs`, som GitHub Pages visar.
 
+Ikonen ritas i `src/icon.svg`. Kör `npm run icons` när den ändras.
+
 Klicktestet kräver Playwright med Chromium. Öppna sedan `dist/index.html`.
 
 ## Struktur

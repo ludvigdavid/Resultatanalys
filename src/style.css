@@ -110,3 +110,9 @@ dialog{margin:auto auto 0;width:100%;max-width:640px;border:0;border-radius:18px
 .wf{grid-template-columns:minmax(0,1fr) auto}.wf .trk{grid-column:1/-1;order:3;height:12px;margin-top:5px}
 .pan{padding:14px 12px}.bd td,.bd th{padding-inline:3px;font-size:13px}.row select{max-width:55%}.bd .x,.y{display:none}.pan.list{padding:8px 4px}#rp th{font-size:12px;padding-inline:4px}#rp td{font-size:14px}#rp td.pc{font-size:13px}#rp .dv{font-size:13px}#tb td,#tb th{padding-inline:4px;font-size:13px}#rp td{padding-inline:3px}#rp td.nm{width:100%}#rp .nm{padding-left:7px}#rp .cd{padding-inline:5px}#rp td.nm,#rp td.nm button{overflow-wrap:anywhere}#rp td.st{width:22px;padding-inline:0 2px}#tb td.nm{min-width:8em}.wf.st,.side .wf{grid-template-columns:minmax(0,1fr) auto}}
 @media(forced-colors:active){.trk i{forced-color-adjust:none}}
+/* Laddningssidan: staplarna växer fram i tur och ordning, sedan tonar sidan bort. */
+#splash{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:20px;background:linear-gradient(#2378ec,#123f86);color:#fff;font-size:26px;animation:away .3s 1.15s both}
+#splash svg{width:148px}#splash .bg{fill:none}#splash b{animation:rise .4s .45s both}
+#splash .bars rect{transform-box:fill-box;transform-origin:bottom;animation:grow .4s cubic-bezier(.2,.8,.2,1) both}#splash .bars rect:nth-child(2){transform-origin:top;animation-delay:.18s}#splash .bars rect:nth-child(3){transform-origin:top;animation-delay:.36s}#splash .bars rect:nth-child(4){animation-delay:.54s}
+@keyframes grow{from{transform:scaleY(0)}}@keyframes rise{from{opacity:0;transform:translateY(8px)}}@keyframes away{to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#splash,#splash *{animation-duration:1ms!important;animation-delay:0s!important}#splash{animation-delay:.5s!important}}
