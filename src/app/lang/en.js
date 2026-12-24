@@ -373,5 +373,6 @@ export default {
   "settings.rows": "Rows shown",
   "accent.blue": "Blue",
   "accent.stone": "Grey",
+  "rp.code": "Code",
   "rp.h1": "Income statement",
 };

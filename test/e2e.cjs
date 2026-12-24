@@ -73,7 +73,7 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
     const q = await open();
     for (const w of [360, 390, 1280]) {
       await q.setViewportSize({ width: w, height: 900 });
-      const m = await q.evaluate(() => { const u = (s, f) => [...new Set([...document.querySelectorAll(s)].map(e => Math.round(f(e.getBoundingClientRect()))))]; return { code: u('#rp .code', r => r.width), left: u('#rp .rh>:last-child', r => r.left), row: u('#rp tbody tr', r => r.height), cut: [...document.querySelectorAll('#rp .code')].filter(e => e.scrollWidth > e.clientWidth).length }; });
+      const m = await q.evaluate(() => { const u = (s, f) => [...new Set([...document.querySelectorAll(s)].map(e => Math.round(f(e.getBoundingClientRect()))))]; return { code: u('#rp td.cd', r => r.width), left: u('#rp td.nm button', r => r.left), row: u('#rp tbody tr', r => r.height), cut: [...document.querySelectorAll('#rp td.cd')].filter(e => e.scrollWidth > e.clientWidth).length }; });
       assert.equal(m.code.length, 1, w + ' ' + m.code); assert.equal(m.left.length, 1); assert.ok(Math.max(...m.row) - Math.min(...m.row) <= 1, w + ' ' + m.row); assert.equal(m.cut, 0);
     }
     await q.context().close();

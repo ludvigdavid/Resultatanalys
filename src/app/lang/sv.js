@@ -373,5 +373,6 @@ export default {
   "settings.rows": "Rader som visas",
   "accent.blue": "Blå",
   "accent.stone": "Grå",
+  "rp.code": "Kod",
   "rp.h1": "Resultaträkning",
 };
