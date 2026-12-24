@@ -45,6 +45,8 @@ export function ruleEditor(r, where) {
 export const rowClass = r => r.role === 'row' ? 'leaf' : r.role;
 /** Kod i en ruta och namn bredvid. Rutan är lika bred överallt: den längsta koden i rapporten bestämmer (se codeWidth). */
 export const rowHead = r => `<span class="rh"><span class="code" title="${esc(r.code)}">${esc(r.code)}</span> <span>${esc(r.label)}</span></span>`;
+/** Marginalen, med tonad bakgrund och tecken när raden har ett krav. */
+export const pill = (x, s) => s ? `<span class="pill ${s}"><i aria-hidden="true">${{ ok: '✓', warn: '!', bad: '✕' }[s]}</i>${x}<span class="sr"> ${esc(t('st.' + s))}</span></span>` : x;
 export const codeWidth = A => Math.min(7, Math.max(3, ...A.rows.map(r => r.code.length)));
 /** Stapel med kravstreck. */
 export function meter(x, lo, hi, color, mark) {

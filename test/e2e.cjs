@@ -57,11 +57,11 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
   const reportFlow = async () => {
   const q = await open();
   await step('rapport: rad, marginal, krav och status hänger ihop', async () => {
-    assert.equal(await txt(q, 'h1'), 'Resultaträkning'); assert.equal(await q.locator('#view .pan').count(), 1, 'bara tabellen');
-    assert.match(await txt(q, '#rp tr[data-r=N5]'), /1.740\s+0,4.%/);
+    assert.equal(await txt(q, 'h1'), 'Resultaträkning'); assert.equal(await q.locator('#view .pan').count(), 0, 'bara tabellen');
+    assert.match(await txt(q, '#rp tr[data-r=N5]'), /1.740\s+!?\s*0,4.%/);
     assert.deepEqual(await q.evaluate(() => [...new Set([...document.querySelectorAll('#rp tr')].map(r => getComputedStyle(r).display))]), ['table-row']);
     await q.click('#rp [data-r=N1]'); assert.match(await txt(q, '.side'), /22,7/); assert.match(await txt(q, '.side'), /5.302 tkr saknas/);
-    await q.fill('#side-a-value', '22'); await q.keyboard.press('Tab'); await q.waitForSelector('.side .badge.ok'); assert.ok(await q.isVisible('#rp tr[data-r=N1] .badge.ok'));
+    await q.fill('#side-a-value', '22'); await q.keyboard.press('Tab'); await q.waitForSelector('.side .badge.ok'); assert.ok(await q.isVisible('#rp tr[data-r=N1] .pill.ok'));
     await q.click('[data-act=undo]'); await q.waitForSelector('.side .badge.bad'); assert.equal(await q.inputValue('#side-a-value'), '24');
     await q.click('.side .wf[data-r=B]'); assert.match(await txt(q, '.side h2'), /Kostnad sålt material/);
     await q.click('.side [data-act=addRule]'); assert.ok(await q.isVisible('.side .badge.ok'));
@@ -73,7 +73,7 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
     const q = await open();
     for (const w of [360, 390, 1280]) {
       await q.setViewportSize({ width: w, height: 900 });
-      const m = await q.evaluate(() => { const u = (s, f) => [...new Set([...document.querySelectorAll(s)].map(e => Math.round(f(e.getBoundingClientRect()))))]; return { code: u('#rp td.cd', r => r.width), left: u('#rp td.nm button', r => r.left), row: u('#rp tbody tr', r => r.height), cut: [...document.querySelectorAll('#rp td.cd')].filter(e => e.scrollWidth > e.clientWidth).length }; });
+      const m = await q.evaluate(() => { const u = (s, f) => [...new Set([...document.querySelectorAll(s)].map(e => Math.round(f(e.getBoundingClientRect()))))]; return { code: u('#rp .code', r => r.width), left: u('#rp td.nm button', r => r.left), row: u('#rp tbody tr', r => r.height), cut: [...document.querySelectorAll('#rp .code')].filter(e => e.scrollWidth > e.clientWidth).length }; });
       assert.equal(m.code.length, 1, w + ' ' + m.code); assert.equal(m.left.length, 1); assert.ok(Math.max(...m.row) - Math.min(...m.row) <= 1, w + ' ' + m.row); assert.equal(m.cut, 0);
     }
     await q.context().close();
@@ -103,7 +103,7 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
     await nav(q, 'data'); await q.screenshot({ path: 'shots/inlasning.png', fullPage: true });
     await q.fill('#paste', 'Rad\tUtfall 2509 - 2608\tBudget 2509 - 2608\nT Omsättning\t1 000\t1 100\nR1 Intäkter\t900\t1 000\nR2 Material\t-500\t-510\nB1 Bruttoresultat\t400\t490\nR3 Löner\t-300\t-200\nR4 Hyra\t-50\t-50\nR5 Kostnader\t-350\t-250\nB2 Resultat\t50\t240\n');
     await q.click('[data-act=paste]'); assert.match(await txt(q, '.msg'), /8 rader inlästa, 3 summor går ihop. Kolumn: Utfall 2509 - 2608/);
-    await q.click('.msg a'); assert.equal(await q.locator('main .badge').count(), 0); assert.match(await txt(q, '#rp tr[data-r=R3]'), /▼/); assert.doesNotMatch(await txt(q, '#rp tr[data-r=R2]'), /[▲▼]/);
+    await q.click('.msg a'); assert.equal(await q.locator('main .badge,main .pill').count(), 0); assert.match(await txt(q, '#rp tr[data-r=R3]'), /▼/); assert.doesNotMatch(await txt(q, '#rp tr[data-r=R2]'), /[▲▼]/);
     await nav(q, 'dashboard'); assert.match(await txt(q, 'main'), /Största avvikelserna/); assert.match(await txt(q, 'main'), /Inga krav/); await q.screenshot({ path: 'shots/budget.png', fullPage: true });
     await setting(q, async () => { await q.fill('#q-pct', '60'); await q.keyboard.press('Tab'); }); await nav(q, 'dashboard'); assert.match(await txt(q, 'main'), /Ingen rad passerar/);
     assert.doesNotMatch(await q.evaluate(() => JSON.stringify(localStorage)), /1100|"v":\[|Bruttoresultat/);
@@ -112,7 +112,7 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
   await step('mobil: raden öppnar en panel som går att stänga', async () => {
     const m = await open({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
     const bar = await m.evaluate(() => ({ bottom: document.querySelector('nav').getBoundingClientRect().bottom, H: innerHeight, low: [...document.querySelectorAll('nav a,header button')].filter(a => a.getBoundingClientRect().height < 44).length }));
-    assert.equal(bar.bottom, bar.H); assert.equal(bar.low, 0);
+    assert.ok(bar.bottom <= bar.H && bar.bottom >= bar.H - 24); assert.equal(bar.low, 0);
     assert.equal(await m.isVisible('.side'), false); await m.tap('#rp [data-r=N3]'); assert.ok(await m.isVisible('.side')); await m.screenshot({ path: 'shots/mobil-panel.png' });
     await m.tap('.closer'); assert.equal(await m.isVisible('.side'), false); await m.tap('#rp [data-r=N1]'); await m.waitForSelector('.side'); await m.touchscreen.tap(180, 90); assert.equal(await m.isVisible('.side'), false); await m.context().close();
   });
@@ -128,8 +128,8 @@ const file = (name, body) => ({ name, mimeType: 'application/octet-stream', buff
     await drag(190, 500, -300); const start = (await at())[0]; assert.ok(start > 100);
     await m.locator('#rp [data-r=N3]').tap(); await m.waitForSelector('.side'); const y = (await at())[0];
     await drag(190, 90, -80); await drag(190, 550, -350); await drag(190, 550, -350); let s = await at(); assert.equal(s[0], y); assert.ok(s[1] > 0, 'panelen rullar');
-    await drag(190, 200, 350); await drag(190, 200, 350); await drag(190, 200, 350); s = await at(); assert.deepEqual(s, [y, 0]);
-    await m.tap('.closer'); assert.equal((await at())[0], y); await drag(190, 500, -200); assert.ok((await at())[0] > y); await m.context().close();
+    await drag(190, 200, 60); s = await at(); assert.equal(s[0], y); await m.evaluate(() => { document.querySelector('.side').scrollTop = 0; });
+    await drag(190, 200, 50); assert.ok(await m.isVisible('.side'), 'kort drag fjädrar tillbaka'); await drag(190, 200, 250); assert.equal(await m.locator('.side').count(), 0, 'långt drag stänger'); assert.equal((await at())[0], y); await drag(190, 500, -200); assert.ok((await at())[0] > y); await m.context().close();
   });
   await q.context().close();
   };

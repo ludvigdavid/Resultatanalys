@@ -46,8 +46,8 @@ function render(force = false) {
   document.documentElement.lang = lang();
   const trans = store.mode === 'trans';
   if (trans) F.setScale(total(now().cells).int);
-  const btn = (act, label, off) => `<button class="icon" data-act="${act}" aria-label="${esc(label)}" title="${esc(label)}"${off ? ' disabled' : ''}>${ic(act)}</button>`;
-  paint($('head'), `<b>${esc(t('title'))}</b><span class="chips">${btn('undo', t('undo'), !store.canUndo)}${store.canRedo ? btn('redo', t('redo')) : ''}${btn('settings', t('settings'))}</span>`);
+  const btn = (act, label, icon = act) => `<button class="icon" data-act="${act}" aria-label="${esc(label)}" title="${esc(label)}">${ic(icon)}</button>`;
+  paint($('head'), `<b class="app">${esc(t('title'))}</b><b class="here">${esc(t(v === 'settings' ? 'settings' : v === 'rapport' ? 'rp.h1' : v === 'tabeller' ? 'rp.table' : 'nav.' + v))}</b><span class="chips">${v === 'rapport' ? btn('toTables', t('rp.table'), 'table') : ''}${store.canUndo ? btn('undo', t('undo')) : ''}${store.canRedo ? btn('redo', t('redo')) : ''}${btn('settings', t('settings'))}</span>`);
   $('nav').setAttribute('aria-label', t('nav.label'));
   const tab = v === 'tabeller' ? 'rapport' : v, missed = trans ? 0 : an().rules.filter(r => r.status === 'bad').length;
   paint($('nav'), TABS[store.mode].map(k => `<a href="#${k}" data-key="${k}"${k === tab ? ' aria-current="page"' : ''}><span>${ic(k)}${k === 'krav' && missed ? `<i>${missed}</i>` : ''}</span>${esc(t('nav.' + k))}</a>`).join(''));
@@ -70,6 +70,8 @@ function theme() {
   if (p !== 'auto') r.dataset.theme = p; else if (r.dataset.theme === r.dataset.own) delete r.dataset.theme;
   r.dataset.accent = store.P.accent;
   if (p === 'auto') delete r.dataset.own; else r.dataset.own = p;
+  const bg = getComputedStyle(document.body).backgroundColor;
+  document.querySelectorAll('meta[name=theme-color]').forEach(m => m.setAttribute('content', bg));
 }
 /* ---------- Läs in ---------- */
 const say = (msg, link = false) => { job.msg = msg; job.link = link; render(); $('view').querySelector('.msg')?.scrollIntoView({ block: 'nearest' }); };
@@ -303,16 +305,26 @@ for (const n of ['dragover', 'dragleave', 'drop']) document.addEventListener(n, 
 });
 /* Safari på iPhone kan rulla sidan bakom en panel trots overflow:hidden. Släpp bara igenom drag som panelen själv kan ta emot. */
 const small = matchMedia('(max-width:900px)');
-let touchY = 0;
+let touchY = 0, pull = 0;
 document.addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, { passive: true });
+/* Dra panelen nedåt för att stänga den, som i andra appar på telefonen. */
+for (const n of ['touchend', 'touchcancel']) document.addEventListener(n, () => {
+  const panel = /** @type {HTMLElement} */ (document.querySelector('.side.open')), far = pull > 90;
+  if (pull && panel) { panel.style.transition = 'transform .25s cubic-bezier(.32,.72,0,1)'; panel.style.transform = far ? 'translateY(100%)' : ''; if (far) setTimeout(ACT.unrow, 180); }
+  pull = 0;
+});
 document.addEventListener('touchmove', e => {
   const panel = $('dialog').open ? $('dialog') : small.matches && document.querySelector('.side.open');
   if (!panel || e.touches.length > 1) return;
   const dy = touchY - e.touches[0].clientY, room = panel.scrollHeight - panel.clientHeight;
   touchY = e.touches[0].clientY;
-  const own = panel.contains(/** @type {Node} */ (e.target)) && (dy < 0 ? panel.scrollTop > 0 : panel.scrollTop < room - 1);
-  if (!own && e.cancelable) e.preventDefault();
+  const inside = panel.contains(/** @type {Node} */ (e.target)), own = inside && !pull && (dy < 0 ? panel.scrollTop > 0 : panel.scrollTop < room - 1);
+  if (own || !e.cancelable) return;
+  e.preventDefault();
+  if (inside && panel !== $('dialog') && panel.scrollTop <= 0) { pull = Math.max(0, pull - dy); panel.style.transition = 'none'; panel.style.transform = pull ? `translateY(${pull}px)` : ''; }
 }, { passive: false });
+const scrolled = () => document.querySelector('header').classList.toggle('scrolled', scrollY > 40);
+addEventListener('scroll', scrolled, { passive: true });
 small.addEventListener('change', () => render());
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S().row && !$('dialog').open) ACT.unrow(); });
 addEventListener('hashchange', () => { if (view() !== 'data') Object.assign(job, { imp: null, msg: '', link: false }); render(); scrollTo(0, 0); });

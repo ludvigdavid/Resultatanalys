@@ -5,16 +5,19 @@ import { ic } from '../app/icons.js';
 import * as F from '../app/format.js';
 import { store } from '../app/model.js';
 import { opt, track } from './parts.js';
-import { an, rowClass, p1, amount, badge, ruleText, ruleActual, gapText, ruleEditor, rowHead, name } from './rparts.js';
+import { an, rowClass, p1, amount, badge, ruleText, ruleActual, gapText, ruleEditor, rowHead, name, pill } from './rparts.js';
 
-/** Bara resultaträkningen. Marginaler, krav och uppbyggnad finns i panelen som öppnas när man väljer en rad. */
+let was = false;
+/** Bara resultaträkningen, en grupp per resultatnivå. Krav och uppbyggnad finns i panelen som öppnas när man väljer en rad. */
 export default function rapport() {
-  const { S, R, Q } = store, A = an(), top = A.levels.at(-1) || A.rows.at(-1), sel = A.rows[A.at[S.row]], cmp = Q.cmp >= 0, show = S.show || 'all';
+  const { S, R, Q } = store, A = an(), top = A.levels.at(-1) || A.rows.at(-1), sel = A.rows[A.at[S.row]], cmp = Q.cmp >= 0, show = S.show || 'all', enter = sel && !was;
   const rows = A.rows.filter(r => show === 'all' || r.role !== 'row' && (show === 'sum' || r.role === 'level' || r === A.base));
-  return `<div class="top"><h1>${esc(t('rp.h1'))}</h1><button class="icon" data-act="toTables" aria-label="${esc(t('rp.table'))}" title="${esc(t('rp.table'))}">${ic('table')}</button></div>
-  <div class="${sel ? 'two wide' : 'sheet'}"><section class="pan list"><table id="rp"><thead><tr><th class="cd">${esc(t('rp.code'))}</th><th class="nm">${esc(R.cols[Q.col])}</th><th>${esc(Q.unit)}</th><th>%</th>${cmp ? `<th class="y">${esc(R.cols[Q.cmp])}</th><th class="dv">${esc(t('rp.diff'))}</th>` : ''}<th><span class="sr">${esc(t('rp.status'))}</span></th></tr></thead><tbody>
-  ${rows.map(r => `<tr data-key="${esc(r.code)}" data-act="row" data-r="${esc(r.code)}" class="${r === A.base || r === top ? 'band' : rowClass(r)}${r === sel ? ' on' : ''}"><td class="cd">${esc(r.code)}</td><td class="nm"><button aria-pressed="${r === sel}"><span>${esc(r.label)}</span></button></td><td>${amount(r.v)}</td><td class="pc">${p1(r.pct)}</td>${cmp ? `<td class="y">${amount(r.c)}</td><td class="dv">${r.far ? `<b class="${r.d < 0 ? 'neg' : 'pos'}">${r.d < 0 ? '▼' : '▲'} ${F.signed(r.d, amount)}</b>` : F.signed(r.d, amount)}</td>` : ''}<td class="st">${badge(A.status[r.code], true)}</td></tr>`).join('')}</tbody></table></section>
-  ${sel ? `<div class="scrim" data-act="unrow"></div><aside class="pan side open" aria-label="${esc(sel.label)}" data-key="side-${esc(sel.code)}">${detail(A, sel)}</aside>` : ''}</div>`;
+  const groups = rows.reduce((G, r) => { G.at(-1).push(r); if (show !== 'level' && (r.role === 'level' || r === A.base)) G.push([]); return G; }, [[]]).filter(g => g.length);
+  was = !!sel;
+  const line = r => `<tr data-key="${esc(r.code)}" data-act="row" data-r="${esc(r.code)}" class="${r === A.base || r === top ? 'band' : rowClass(r)}${r === sel ? ' on' : ''}"><td class="cd"><span class="code">${esc(r.code)}</span></td><td class="nm"><button aria-pressed="${r === sel}"><span>${esc(r.label)}</span></button></td><td>${amount(r.v)}</td>${cmp ? `<td class="y">${amount(r.c)}</td><td class="dv">${r.far ? `<b class="${r.d < 0 ? 'neg' : 'pos'}">${r.d < 0 ? '▼' : '▲'} ${F.signed(r.d, amount)}</b>` : F.signed(r.d, amount)}</td>` : ''}<td class="pc">${pill(p1(r.pct), A.status[r.code])}</td></tr>`;
+  return `<h1>${esc(t('rp.h1'))}</h1>
+  <div class="${sel ? 'two wide' : 'sheet'}"><section class="list"><table id="rp"><thead><tr><th class="nm" colspan="2">${esc(R.cols[Q.col])}</th><th>${esc(Q.unit)}</th>${cmp ? `<th class="y">${esc(R.cols[Q.cmp])}</th><th class="dv">${esc(t('rp.diff'))}</th>` : ''}<th>%</th></tr></thead>${groups.map(g => `<tbody data-key="${esc(g[0].code)}">${g.map(line).join('')}</tbody>`).join('')}</table></section>
+  ${sel ? `<div class="scrim" data-act="unrow"></div><aside class="pan side open${enter ? ' in' : ''}" aria-label="${esc(sel.label)}" data-key="side-${esc(sel.code)}">${detail(A, sel)}</aside>` : ''}</div>`;
 }
 function detail(A, r) {
   const { Q, R } = store, kids = r.kids.map(i => A.rows[i]), rules = A.rules.filter(x => x.row === r.code), typed = A.rules.filter(x => r.type && x.type === r.type);
